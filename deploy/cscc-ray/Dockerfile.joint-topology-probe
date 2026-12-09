@@ -1,0 +1,20 @@
+ARG CSCC_R11_IMAGE=192.168.110.1:30003/p26000110/spotserve-moe-ray@sha256:f27868bdd6852c92e611cb4c9cb95041748f764578ea069df5378d9b391565a4
+FROM ${CSCC_R11_IMAGE}
+
+# Diagnostic rollback composition only; no candidate decode or serving commit.
+USER root
+WORKDIR /app
+COPY sllm/ /opt/spotserve-joint-probe/sllm/
+COPY sllm_store/vllm_patch/ /opt/spotserve-joint-probe/sllm_store/vllm_patch/
+COPY deploy/cscc-ray/ /app/deploy/cscc-ray/
+ENV SPOTSERVE_CONTEXT_FENCE_SOURCES=/opt/spotserve-joint-probe
+RUN SPOTSERVE_JOINT_PROBE_IMAGE_BUILD=1 python /app/deploy/cscc-ray/joint_topology_probe_image.py --apply && \
+    python /app/deploy/cscc-ray/joint_topology_probe_image.py --check && \
+    python /app/deploy/cscc-ray/frozen_binding_image.py --check && \
+    python /app/deploy/cscc-ray/frozen_weight_stage_image.py --check && \
+    python /app/deploy/cscc-ray/context_fence_image.py --check && \
+    /app/vllm_patch/check_patch.sh && \
+    python /app/deploy/cscc-ray/check_dp_placement_names.py
+USER ray
+WORKDIR /app
+RUN python /app/deploy/cscc-ray/joint_topology_probe_image.py --check

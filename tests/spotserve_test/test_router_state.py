@@ -13,6 +13,51 @@ from sllm.utils import InstanceHandle, InstanceState
 
 
 @pytest.mark.asyncio
+async def test_prepared_resident_transaction_uses_actual_router_pool_and_epoch():
+    """Real router/handles, fake native transport; never a GPU correctness pass."""
+    from types import SimpleNamespace
+    from sllm.spot.resident_router_transaction import ResidentRouterTransaction
+    from test_resident_handoff_adapter import ResidentHandoffAdapterTests
+
+    fixture, cleanups = ResidentHandoffAdapterTests(), []
+    fixture.addAsyncCleanup = cleanups.append
+    handoff, _, events, native = await fixture.build()
+    router = RoundRobinRouter("m", {"num_gpus": 1}, "vllm", {}, {})
+    source = InstanceHandle("source", 4, 1, node_id="node-0", backend_instance=object(),
+                            ready=True, state=InstanceState.READY, concurrency=1)
+    target = InstanceHandle("target", 4, 2, node_id="node-2", member_node_ids=["node-2", "node-3"],
+                            backend_instance=object(), ready=True, state=InstanceState.READY)
+    source_plan = ParallelPlan("m", "vllm", 1, data_parallel_size=1, replica_count=1,
+                              num_gpus=1, enable_expert_parallel=True, target_nodes=["node-0"])
+    target_plan = ParallelPlan("m", "vllm", 1, data_parallel_size=2, replica_count=1,
+                              num_gpus=2, enable_expert_parallel=True, target_nodes=["node-2", "node-3"])
+    source_deployment = VllmDeployment(source_plan, {"source": source}, {}, {"num_gpus": 1})
+    target_deployment = VllmDeployment(target_plan, {"target": target},
+        {"load_format": "spotserve_resident_peer"}, {"num_gpus": 2})
+    router.ready_inference_instances = {"source": source}
+    router.vllm_deployment_adapter = SimpleNamespace()
+    async def workers():
+        return {node: {"state": "ready"} for node in target_plan.target_nodes}
+    router.model_loading_scheduler = SimpleNamespace(_get_worker_nodes=SimpleNamespace(remote=workers))
+    transaction = ResidentRouterTransaction(router, source_deployment, target_deployment, handoff)
+    try:
+        result = await transaction.run(notice_deadline=native["notice_deadline"],
+            admit_target=native["admit_target"], physical_release=native["release_source"])
+        assert result["router_phase"] == "released"
+        assert result["formal_ready"] is False
+        assert router.ready_inference_instances == {"target": target}
+        assert router.deleting_inference_instances == {}
+        assert router._resident_route_epoch == 1
+        assert router._resident_route_owner is None
+        assert source.state == InstanceState.DEAD
+        assert await target.can_accept_request()
+        assert events.index("commit_target") < events.index("release_source")
+    finally:
+        for cleanup in reversed(cleanups):
+            await cleanup()
+
+
+@pytest.mark.asyncio
 async def test_auto_scaler_waits_for_reparallelization_execution():
     router = RoundRobinRouter(
         model_name="test-model",
@@ -911,6 +956,10 @@ async def test_router_shutdown_deallocates_preempting_inference_instance():
 async def test_start_instance_failure_moves_to_failed_and_deallocates(
     monkeypatch,
 ):
+    # A fake scheduler/backend must not query a real, uninitialized Ray GCS.
+    monkeypatch.setattr("sllm.utils._alive_ray_nodes", lambda: [
+        {"Resources": {"worker_id_node-1": 1, "GPU": 1}}
+    ])
     router = RoundRobinRouter(
         model_name="test-model",
         resource_requirements={"num_cpus": 1, "num_gpus": 1},

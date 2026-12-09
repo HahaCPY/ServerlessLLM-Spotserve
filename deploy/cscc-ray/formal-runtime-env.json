@@ -1,0 +1,9 @@
+{
+  "env_vars": {
+    "N_GPUS": "8",
+    "WAIT_SECONDS": "3600",
+    "SLLM_ALLOW_RAY_NODE_ID_WORKERS": "1",
+    "SLLM_DIRECT_VLLM_NO_STORE": "1",
+    "PYTHONPATH": "/home/ps2026004/ServerlessLLM-Spotserve"
+  }
+}

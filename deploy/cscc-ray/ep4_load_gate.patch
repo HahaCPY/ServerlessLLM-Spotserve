@@ -1,0 +1,111 @@
+--- a/deploy/cscc-ray/run_ep4_startup_probe.py
++++ b/deploy/cscc-ray/run_ep4_startup_probe.py
+@@ -8,6 +8,7 @@
+ from datetime import datetime
+ import hashlib
+ import json
++import math
+ import os
+ from pathlib import Path
+ import signal
+@@ -237,6 +238,8 @@
+     parser.add_argument("--stack-interval-s", type=float, default=120)
+     parser.add_argument("--short-inference", action="store_true",
+                         help="After startup, run one warmup and four short requests; not a benchmark")
++    parser.add_argument("--load-gate-timeout-s", type=float, default=0,
++                        help="Opt-in post-load rendezvous; zero preserves original diagnostic behavior")
+     parser.add_argument("--dry-run", action="store_true")
+     args = parser.parse_args()
+     if args.gpu_wait_timeout_s <= 0 or args.stack_interval_s < 30:
+@@ -244,6 +247,11 @@
+     original, timeout = source_plan(args.source_output_dir)
+     if timeout <= 0:
+         raise ValueError("source ready timeout must be positive")
++    if (not math.isfinite(args.load_gate_timeout_s) or args.load_gate_timeout_s < 0
++            or args.load_gate_timeout_s >= timeout):
++        parser.error("load gate must be zero or positive and shorter than the original startup timeout")
++    if args.load_gate_timeout_s and not args.short_inference:
++        parser.error("this controlled load-gate diagnostic requires --short-inference")
+     output = args.output_dir.resolve()
+     if output == args.source_output_dir.resolve() or output.is_relative_to(args.source_output_dir.resolve()):
+         raise ValueError("diagnostic output must be separate from original evidence")
+@@ -262,6 +270,11 @@
+         from sllm.backends.ep4_short_inference import protocol
+         state.update(scope="direct_backend_ep4_short_inference_not_http_or_formal",
+                      short_inference_protocol=protocol())
++    if args.load_gate_timeout_s:
++        state["diagnostic_intervention"] = {
++            "type": "post_load_shared_directory_gate", "ranks": 4,
++            "timeout_s": args.load_gate_timeout_s, "changes_model_or_nccl_config": False,
++        }
+     write(state_path, state)
+     if args.dry_run:
+         state["status"] = "dry_run_passed_no_ray"
+@@ -311,6 +324,9 @@
+         if args.short_inference:
+             relative = "sllm/backends/ep4_short_inference.py"
+             expected_hashes[relative] = hashlib.sha256((REPO / relative).read_bytes()).hexdigest()
++        if args.load_gate_timeout_s:
++            relative = "sllm/backends/ep4_load_gate.py"
++            expected_hashes[relative] = hashlib.sha256((REPO / relative).read_bytes()).hexdigest()
+         actor_class = ray.remote(num_cpus=1, num_gpus=1, max_restarts=0)(Reservation)
+         for index in range(4):
+             reservations.append(actor_class.options(
+@@ -347,6 +363,7 @@
+             "SLLM_DIRECT_VLLM_NO_STORE": "1", "SLLM_EP4_PROBE_DIR": str(output),
+             "SLLM_EP4_PROBE_NAMESPACE": namespace,
+             "SLLM_EP4_PROBE_STACK_INTERVAL_S": str(args.stack_interval_s),
++            "SLLM_EP4_LOAD_GATE_TIMEOUT_S": str(args.load_gate_timeout_s),
+         }
+         engine = ray.remote(num_cpus=1, num_gpus=0, max_restarts=0, max_task_retries=0)(EngineProbe).options(
+             name=namespace + "-backend", namespace=namespace,
+@@ -368,6 +385,9 @@
+             }), flush=True)
+             if completed:
+                 state.update(status="engine_initialized", result=ray.get(ref))
++                if args.load_gate_timeout_s:
++                    from sllm.backends.ep4_load_gate import require_release
++                    state["load_gate"] = require_release(output, namespace)
+                 code = 0
+                 break
+         if args.short_inference:
+@@ -383,6 +403,9 @@
+     except BaseException as exc:
+         state.update(status="blocked", error=repr(exc))
+     finally:
++        if args.load_gate_timeout_s:
++            from sllm.backends.ep4_load_gate import collect_reports
++            state["load_gate"] = collect_reports(output, namespace)
+         if args.short_inference and (output / "short-inference-results.json").is_file():
+             inference = read(output / "short-inference-results.json")
+             state["requests_sent"] = len(inference.get("requests", []))
+--- a/sllm/backends/startup_probe_trace.py
++++ b/sllm/backends/startup_probe_trace.py
+@@ -17,6 +17,7 @@
+ PROBE_ENV_KEYS = (
+     "SLLM_EP4_PROBE_DIR", "SLLM_EP4_PROBE_STACK_INTERVAL_S",
+     "SLLM_EP4_PROBE_NAMESPACE", "PYTHONPATH",
++    "SLLM_EP4_LOAD_GATE_TIMEOUT_S",
+ )
+ 
+ 
+--- a/sllm/backends/vllm_startup_probe.py
++++ b/sllm/backends/vllm_startup_probe.py
+@@ -41,7 +41,16 @@
+ 
+     def load_model(self, *args, **kwargs):
+         with self._startup_trace.step("worker.load_model"):
+-            return super().load_model(*args, **kwargs)
++            result = super().load_model(*args, **kwargs)
++        timeout = float(os.environ.get("SLLM_EP4_LOAD_GATE_TIMEOUT_S", "0"))
++        if timeout != 0:
++            from sllm.backends.ep4_load_gate import wait_after_load
++            wait_after_load(
++                os.environ["SLLM_EP4_PROBE_DIR"], os.environ["SLLM_EP4_PROBE_NAMESPACE"],
++                self.parallel_config.data_parallel_rank,
++                self.parallel_config.data_parallel_size, timeout, self._startup_trace,
++            )
++        return result
+ 
+     def determine_available_memory(self, *args, **kwargs):
+         with self._startup_trace.step("worker.determine_available_memory"):

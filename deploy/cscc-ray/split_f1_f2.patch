@@ -1,0 +1,308 @@
+--- a/deploy/cscc-ray/run_formal_f1_f2.py
++++ b/deploy/cscc-ray/run_formal_f1_f2.py
+@@ -28,6 +28,11 @@
+     parser.add_argument("--output-dir", required=True, type=Path)
+     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+     parser.add_argument(
++        "--experiment", dest="experiment_selection", choices=["all", "f1", "f2"],
++        default="all",
++        help="Run F1 or F2 independently in a separate output directory (12 formal runs at three repeats).",
++    )
++    parser.add_argument(
+         "--repeats",
+         type=int,
+         required=True,
+@@ -95,6 +100,25 @@
+ 
+ 
+ def runtime_config(args: argparse.Namespace, output: Path) -> Path:
++    selection = getattr(args, "experiment_selection", "all")
++    # Check before overwriting any existing config or wrapper-state evidence.
++    for name in ("state.json", "cscc-wrapper-state.json", "cscc-formal-config.json"):
++        path = output / name
++        if not path.is_file():
++            continue
++        record = json.loads(path.read_text(encoding="utf-8"))
++        recorded = record.get(
++            "experiment_selection", record.get("experiment", {}).get("selection", "all")
++        )
++        if recorded != selection:
++            raise RuntimeError(
++                f"{name} belongs to {recorded}, not {selection}; use a separate output directory"
++            )
++    ledger = output / "run-ledger.json"
++    if ledger.is_file() and selection != "all":
++        for row in json.loads(ledger.read_text(encoding="utf-8")):
++            if row.get("experiment") != selection or row.get("reused_without_gpu_rerun"):
++                raise RuntimeError("foreign/reused ledger rows; use a separate output directory")
+     config_path = args.config.resolve()
+     config = json.loads(config_path.read_text(encoding="utf-8"))
+     config["model"]["path"] = str(Path(args.model))
+@@ -110,6 +134,7 @@
+         }
+     )
+     config["experiment"]["formal_repeats"] = args.repeats
++    config["experiment"]["selection"] = selection
+     destination = output / "cscc-formal-config.json"
+     write_json(destination, config)
+     return destination
+@@ -382,6 +407,8 @@
+         "--repeats",
+         str(args.repeats),
+         "--single-pass",
++        "--experiment",
++        args.experiment_selection,
+     ]
+     env = os.environ.copy()
+     env.update(
+@@ -431,7 +458,9 @@
+         "model": args.model,
+         "config": str(config_path),
+         "formal_repeats": args.repeats,
+-        "unique_formal_gpu_runs": 6 * args.repeats,
++        "experiment_selection": args.experiment_selection,
++        "cross_experiment_reuse": args.experiment_selection == "all",
++        "unique_formal_gpu_runs": (6 if args.experiment_selection == "all" else 4) * args.repeats,
+         "stage_order": ["smoke", "profile", "core-probe", "formal", "report"],
+         "stages": {},
+         "f1": list((
+@@ -439,13 +468,13 @@
+             "reparallelization",
+             "original_spotserve",
+             "moe_spotserve",
+-        )),
++        )) if args.experiment_selection != "f2" else [],
+         "f2": list((
+             "original_spotserve",
+             "reparallelization_only",
+             "migration_only",
+             "full_moe_spotserve",
+-        )),
++        )) if args.experiment_selection != "f1" else [],
+     }
+     write_json(wrapper_state_path, status)
+     try:
+--- a/scripts/run_k8s_moe_f1_f2.py
++++ b/scripts/run_k8s_moe_f1_f2.py
+@@ -2665,9 +2665,16 @@
+ 
+ 
+ def formal_run_order(
+-    seed: int, repeat: int, single_pass: bool
++    seed: int, repeat: int, single_pass: bool, experiment_selection: str = "all",
+ ) -> list[tuple[str, str]]:
+     """Return the pre-registered randomized order for one repeat."""
++    if experiment_selection not in {"all", "f1", "f2"}:
++        raise ExperimentError("unknown experiment selection")
++    if experiment_selection != "all":
++        treatments = F1_TREATMENTS if experiment_selection == "f1" else F2_TREATMENTS
++        cells = [(experiment_selection, treatment) for treatment in treatments]
++        random.Random(seed + repeat + (100 if experiment_selection == "f2" else 0)).shuffle(cells)
++        return cells
+     if single_pass:
+         cells = [
+             *(("f1", treatment) for treatment in F1_TREATMENTS),
+@@ -2968,6 +2975,7 @@
+     profiles: list[Mapping[str, Any]], pilot_gate: Mapping[str, Any] | None,
+     ledger: list[Mapping[str, Any]], status: str, error: str = "",
+ ) -> None:
++    selection = str(spec["experiment"].get("selection", "all"))
+     trace_plan = load_trace_plan(spec)
+     preemption_time_s = float(
+         spec["workload"].get(
+@@ -2986,9 +2994,11 @@
+         if event.get("event") == "preempt"
+     ]
+     lines = [
+-        "# K8s 8-GPU Qwen MoE — F1 / F2 Results",
++        "# K8s 8-GPU Qwen MoE — "
++        + ("F1 / F2" if selection == "all" else selection.upper()) + " Results",
+         "",
+         f"- Status: **{status}**",
++        f"- Experiment selection: `{selection}`; status applies only to this scope.",
+         f"- Generated: `{taipei_now()}`",
+         f"- Model: `{spec['model']['path']}`",
+         f"- Formal repeats per configuration: "
+@@ -3054,7 +3064,7 @@
+     ]
+     if pilot_gate and pilot_gate.get("skipped"):
+         lines += [
+-            "Skipped intentionally in single-pass mode.",
++            "Skipped intentionally; the selected formal runs supply their own controls.",
+             f"Reason: {pilot_gate.get('reason')}",
+         ]
+     elif pilot_gate:
+@@ -3075,6 +3085,8 @@
+ 
+     formal = [row for row in ledger if row.get("stage") == "formal"]
+     for experiment, treatments in (("f1", F1_TREATMENTS), ("f2", F2_TREATMENTS)):
++        if selection != "all" and selection != experiment:
++            continue
+         lines += [
+             "",
+             f"## {experiment.upper()} aggregate",
+@@ -3148,7 +3160,9 @@
+                 ]
+     contribution = contribution_result(
+         ledger, int(spec["experiment"]["formal_repeats"])
+-    )
++    ) if selection != "f2" else {
++        "status": "not_requested", "reason": "F1 is outside this batch.",
++    }
+     lines += [
+         "",
+         "## SpotServe vs MoE-aware SpotServe contribution check",
+@@ -3156,7 +3170,7 @@
+         f"- Result: **{contribution['status']}**",
+         f"- Interpretation: {contribution['reason']}",
+     ]
+-    if contribution["status"] != "pending":
++    if contribution["status"] not in {"pending", "not_requested"}:
+         p95_delta = contribution["p95_paired_delta_ms"]
+         throughput_delta = contribution["throughput_paired_delta_req_s"]
+         lines += [
+@@ -3178,7 +3192,9 @@
+         ]
+     f2_ablation = f2_latency_ablation_result(
+         ledger, int(spec["experiment"]["formal_repeats"])
+-    )
++    ) if selection != "f1" else {
++        "status": "not_requested", "reason": "F2 is outside this batch.",
++    }
+     lines += [
+         "",
+         "## F2 p95 latency component ablation",
+@@ -3535,6 +3551,27 @@
+     return code
+ 
+ 
++def validate_batch_scope(output: Path, selection: str) -> None:
++    """Do not mix independent batches or reinterpret legacy combined evidence."""
++    for name in ("state.json", "cscc-wrapper-state.json", "cscc-formal-config.json"):
++        path = output / name
++        if not path.is_file():
++            continue
++        record = read_json(path)
++        recorded = record.get(
++            "experiment_selection", record.get("experiment", {}).get("selection", "all")
++        )
++        if recorded != selection:
++            raise ExperimentError(
++                f"{name} belongs to {recorded}, not {selection}; use a separate output directory"
++            )
++    path = output / "run-ledger.json"
++    if path.is_file() and selection != "all":
++        for row in read_json(path):
++            if row.get("experiment") != selection or row.get("reused_without_gpu_rerun"):
++                raise ExperimentError("foreign/reused ledger rows; use a separate output directory")
++
++
+ def parse_args() -> argparse.Namespace:
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument(
+@@ -3547,6 +3584,11 @@
+     parser.add_argument("--ray-address", default="auto")
+     parser.add_argument("--ray-namespace", default="sllm")
+     parser.add_argument(
++        "--experiment", dest="experiment_selection", choices=["all", "f1", "f2"],
++        default="all",
++        help="Select an independent F1 or F2 batch; each measures all four treatments, without cross-batch reuse.",
++    )
++    parser.add_argument(
+         "--repeats",
+         type=positive_int,
+         required=True,
+@@ -3571,6 +3613,8 @@
+     )
+     parser.add_argument("--dry-run", action="store_true")
+     args = parser.parse_args()
++    if args.experiment_selection != "all" and args.phase == "pilot":
++        parser.error("independent batches skip the separate pilot; use --phase formal")
+     if args.model_path and args.phase != "smoke":
+         parser.error("--model-path is smoke-only; for formal runs use a separate config and output directory")
+     if args.force_smoke and args.phase != "smoke":
+@@ -3591,10 +3635,17 @@
+     # The checked-in value is only a schema placeholder. Every invocation
+     # must explicitly choose the formal repeat count.
+     spec["experiment"]["formal_repeats"] = int(args.repeats)
++    selection = args.experiment_selection
++    spec["experiment"]["selection"] = selection
+     if args.model_path:
+         spec["model"]["path"] = args.model_path
+     validate_spec(spec)
+     output = Path(args.output_dir).resolve()
++    try:
++        validate_batch_scope(output, selection)
++    except ExperimentError as exc:
++        print(f"[k8s-moe-f1-f2] blocked: {exc}", file=sys.stderr)
++        return 2
+     output.mkdir(parents=True, exist_ok=True)
+     endpoint = args.endpoint or str(spec["cluster"]["endpoint"])
+     if args.phase == "smoke":
+@@ -3620,9 +3671,11 @@
+         )
+         return 2
+     state["requested_formal_repeats"] = int(args.repeats)
++    state["experiment_selection"] = selection
+     state["single_pass"] = bool(args.single_pass)
++    state["cross_experiment_reuse"] = selection == "all" and bool(args.single_pass)
+     state["unique_formal_gpu_runs_expected"] = (
+-        (6 if args.single_pass else 8) * int(args.repeats)
++        (4 if selection != "all" else (6 if args.single_pass else 8)) * int(args.repeats)
+     )
+     hardware: dict[str, Any] | None = None
+     profiles: list[dict[str, Any]] = []
+@@ -3741,14 +3794,15 @@
+             render_report(spec, output, hardware, profiles, None, ledger, state["status"])
+             return 0
+ 
+-        if args.single_pass:
++        if args.single_pass or selection != "all":
+             pilot_gate = {
+                 "passed": True,
+                 "skipped": True,
+                 "decision_divergence_observed": None,
+                 "reason": (
+-                    "Deduplicated mode omits a separate pilot; the repeated "
+-                    "formal Original and Full rows provide the same paired evidence."
++                    "Selected formal runs provide their own Original and Full "
++                    "controls; no separate pilot is needed. Independent batches "
++                    "never reuse controls from another experiment."
+                 ),
+             }
+         else:
+@@ -3797,7 +3851,7 @@
+             1, int(spec["experiment"]["formal_repeats"]) + 1
+         ):
+             ordered_cells = formal_run_order(
+-                seed, repeat, bool(args.single_pass)
++                seed, repeat, bool(args.single_pass), selection
+             )
+             for experiment, treatment in ordered_cells:
+                 key = (experiment, treatment, repeat)
+@@ -3817,7 +3871,7 @@
+                     spec, output, hardware, profiles, pilot_gate, ledger,
+                     "formal_running",
+                 )
+-            if args.single_pass:
++            if args.single_pass and selection == "all":
+                 if reuse_f1_rows_for_f2(ledger, repeat):
+                     write_json(ledger_path, ledger)
+                 completed = {
+@@ -3832,10 +3886,14 @@
+         state["status"] = "passed"
+         state["contribution"] = contribution_result(
+             ledger, int(spec["experiment"]["formal_repeats"])
+-        )
++        ) if selection != "f2" else {
++            "status": "not_requested", "reason": "F1 is outside this batch.",
++        }
+         state["f2_latency_ablation"] = f2_latency_ablation_result(
+             ledger, int(spec["experiment"]["formal_repeats"])
+-        )
++        ) if selection != "f1" else {
++            "status": "not_requested", "reason": "F2 is outside this batch.",
++        }
+         write_json(state_path, state)
+         render_report(
+             spec, output, hardware, profiles, pilot_gate, ledger,

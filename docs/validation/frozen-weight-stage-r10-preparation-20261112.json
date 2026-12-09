@@ -1,0 +1,76 @@
+{
+  "scope": "frozen_source_weight_staging_discard_cpu_integration_and_image_preparation_not_native_gpu_resize_success",
+  "prerequisite_gpu_evidence": "docs/validation/native-source-pause-auto-20261112-165426.json",
+  "diagnosed_gap": [
+    "The legacy weight-stage barrier rejects retained scheduler requests and an active source fence",
+    "The source fence blocks generic mutating utility RPCs",
+    "r9 lacks the inventory, staging and transaction-bound composition RPCs"
+  ],
+  "implemented_boundary": {
+    "core_entrypoint": "frozen_context_weight_stage",
+    "binding": "same active source transaction and unchanged frozen metadata digest",
+    "actions": ["pin", "prepare", "stage", "discard"],
+    "worker_pin_ownership_checked": true,
+    "source_tensor_content_and_allocations_rechecked_before_unpin": true,
+    "all_rank_receipt_and_byte_accounting_reused": true,
+    "resume_blocked_until_owned_scratch_and_pin_discard_ack": true,
+    "uncertain_transport_or_cleanup_keeps_source_closed": true,
+    "generic_collective_rpc_remains_blocked": true,
+    "legacy_idle_only_barrier_unchanged": true,
+    "automatic_resume_or_resize_commit_added": false
+  },
+  "validation": {
+    "combined_cpu_tests_run": 214,
+    "combined_cpu_tests_passed": 211,
+    "combined_cpu_tests_skipped": 3,
+    "skip_reasons": ["Two HF CPU-forward tests require transformers", "One existing test requires an external artifact"],
+    "new_frozen_core_worker_adapter_tests": 15,
+    "new_image_guard_and_pinned_compatibility_tests": 7,
+    "new_native_harness_tests": 6,
+    "real_four_process_gloo_under_frozen_test_double_scheduler_passed": true,
+    "patch_stack_zero_fuzz_apply_and_reverse_passed": true,
+    "repeated_image_install_byte_idempotent": true,
+    "preceding_patch_reverse_checks_preserved": false,
+    "initial_reverse_check_coverage_correction": "The initial tests covered inventory/staging/fence/elastic hooks but omitted the older sllm_load.patch. The actual CSCC build exposed its overlapping core hunk; see frozen-weight-stage-r10-build-fix-20261112.json.",
+    "later_patch_conflict_rejected_before_installed_mutation": true,
+    "diff_whitespace_check_passed": true,
+    "resolved_issues": [
+      "Added missing pinned WorkerBase and prior worker patches to the older four-engine-file fixture",
+      "Replaced duplicate-prone short insertion hunks with generated standard-context hunks; no fuzz relaxation"
+    ]
+  },
+  "build_handoff": {
+    "base_image": "192.168.110.1:30003/p26000110/spotserve-moe-ray:2.58.0-vllm0.11.2-roce-r9-context-fence",
+    "proposed_image": "192.168.110.1:30003/p26000110/spotserve-moe-ray:2.58.0-vllm0.11.2-roce-r10-frozen-stage",
+    "archive": "/work/containers/s112060021/cscc-frozen-weight-stage-r10-build-context-20261112.tar.gz",
+    "archive_sha256": "db2bbf6e5889128ce0ff93240b2e99e922a80c1f990236bde724aaa0a812f704",
+    "archive_bytes": 44405,
+    "regular_files": 19,
+    "root_dockerfile_and_extracted_describe_dry_run_verified": true,
+    "instruction_markdown_in_archive": false,
+    "pip_apt_or_cuda_reinstall": false,
+    "immutable_r9_archives_overwritten": false,
+    "all_latest_planner_router_changes_deployed_by_this_bundle": false,
+    "native_harness_import_path_requirement": "Use /app/deploy/cscc-ray on the job runtime_env PYTHONPATH for the two harness modules, not an overriding project sllm package"
+  },
+  "native_harness": {
+    "entrypoint": "/app/deploy/cscc-ray/run_native_frozen_weight_stage_canary.py",
+    "composition_runner_sha256": "31f0de0b58849288793342eb33ad5a28ca4fe60875a7b115abfcc46d8cd641a3",
+    "base_runner_sha256": "ce56b132f13bee751091dd8bef7fbc041388bbfc62ebe380311801aab349fb0c",
+    "synthetic_experts": 12,
+    "active_engine_ep_size": 4,
+    "scratch_target_ep_size": 3,
+    "old_source_engine_remains_installed": true,
+    "worker_sources_checked_against_head_manifest": true,
+    "full_qwen_checkpoint_used": false
+  },
+  "actual_cscc_image_build_performed_here": false,
+  "new_gpu_job_submitted_here": false,
+  "native_gpu_frozen_staging_verified": false,
+  "weight_installation_tested_by_this_increment": false,
+  "serving_resize_verified": false,
+  "target_owned_kv_ack_connected": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false,
+  "next_boundary": "Build r10 without replacing r9, check installed sources, then perform one bounded four-GPU native pause/stage/discard/source-resume diagnostic"
+}

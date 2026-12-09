@@ -77,8 +77,10 @@ def percentile(values: List[float], pct: float) -> float:
 
 
 def summarize_requests(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
-    latencies = [float(row.get("latency_ms", 0.0)) for row in rows]
     successes = [row for row in rows if row.get("success")]
+    latencies = [
+        float(row.get("latency_ms", 0.0)) for row in successes
+    ]
     failed = len(rows) - len(successes)
     first_sent = min((row.get("sent_at", 0.0) for row in rows), default=0.0)
     last_done = max((row.get("completed_at", 0.0) for row in rows), default=0.0)
@@ -92,7 +94,10 @@ def summarize_requests(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "latency_p50_ms": percentile(latencies, 50),
         "latency_p95_ms": percentile(latencies, 95),
         "latency_p99_ms": percentile(latencies, 99),
-        "throughput_req_s": len(rows) / elapsed if elapsed > 0 else 0.0,
+        # Failed responses are not completed inference requests.  Keeping
+        # them in the denominator prevents fast failures from inflating the
+        # serving-throughput metric; success_rate remains a separate outcome.
+        "throughput_req_s": len(successes) / elapsed if elapsed > 0 else 0.0,
     }
 
 

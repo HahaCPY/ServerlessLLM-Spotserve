@@ -1,5 +1,9 @@
 # K8s 多節點 Qwen MoE F1/F2 實驗工具
 
+> 2026-11-11：resident model-context runtime 尚在實作。正式入口會先拒絕執行，
+> 不會將重新載入 checkpoint 計為成功權重重用。詳見
+> [目前實作狀態](../../../docs/model-context-implementation-status.md)。
+
 請在 ServerlessLLM 的 head pod 內執行
 `scripts/run_k8s_moe_f1_f2.py`。該 pod 必須與 router 共用實驗結果儲存空間、
 能連線至 ServerlessLLM HTTP endpoint，並與所有 GPU worker 連接至相同的
@@ -11,8 +15,10 @@ Ray namespace。
 deployments 使用 4 GPU，保留 4 GPU 作 make-before-break reconfiguration/migration
 headroom。Workload 使用彼此
 不同的 8192-token prompt、產生 2048 tokens、關閉 prefix caching，並根據離線 profile
-校正 anchor request 的抵達時間，使固定的 preemption notice 發生在約 512 個 generated
-tokens（允許範圍 384--640）。
+校正 anchor request 的抵達時間，使固定的 preemption notice 盡量發生在約 512 個 generated
+tokens（診斷範圍 384--640）。為了讓所有 treatment 使用完全相同的 trace，正式有效性只
+要求 notice 當下確實存在尚未完成的 measured request 且可讀到 token progress；是否落在
+384--640 只記錄為校正診斷，不會依 treatment 的執行速度排除結果。
 
 八個 worker pods 在整個實驗期間都已由 Kubernetes/Ray 配置完成；trace 的 `add` 與
 `preempt` 是 scheduler 可用性事件，不是量測 Kubernetes autoscaler 或 pod 啟停時間。
@@ -62,8 +68,9 @@ Preemption 後的 planner 候選為 EP2、EP3 與 EP4。候選是以 TP/PP/DP/EP
 4. 每次呼叫 runner 都必須提供 `--repeats R`。一般模式執行 `8 × R` 個 formal runs；
    CSCC `--single-pass` 會重用 F1/F2 中 flags 完全相同的 off/off 與 on/on cells，因此每個
    repeat 是 6 個唯一 runs。六個 unique cells 會用固定 seed 一起隨機排序，避免兩個
-   F2-only cells 固定排在 F1 後面。`R=1` 只能作 exploratory evidence；`R>=2` 才能估計
-   sample variance 與 paired Student-t confidence interval。
+   F2-only cells 固定排在 F1 後面。`R=1` 只能作 exploratory evidence；正式 protocol
+   固定 `R=3`，因此共 18 個唯一 GPU runs，並回報 sample variance、逐輪 paired delta 與
+   paired Student-t confidence interval。
 5. Stateful cell 必須同時通過 raw response restored-block、native completion receipt、零
    fallback，以及 receipt 後／deadline 前才釋放 source 的 gate。這裡的 receipt 是
    request 完成證據，不是 early connector transfer ACK。
@@ -162,8 +169,8 @@ python -u scripts/run_k8s_moe_f1_f2.py \
 3. 重用輸入條件完全相符的離線 profile；若缺少某個 EP shape，則執行兩點式
    decode 校正。每一份 profile 都必須從 runtime 讀回完整的 EP rank。
 4. 保持 trace 的 preemption notice 固定在 570 與 1170 秒；根據初始 EP2 profile 推導
-   兩個 anchor requests 的抵達時間，並要求 notice 當下的 runtime token snapshot 落在
-   384--640 generated tokens。
+   兩個 anchor requests 的抵達時間。notice 當下必須有 in-flight measured request 且能讀到
+   runtime token progress；384--640 generated tokens 僅為校正診斷，不是有效性 gate。
 5. 執行配對的 Original/MoE-aware pilot。若 pilot 的正規化 planner 決策沒有
    分歧，仍會保留為有效證據，不會因此中止 formal runs。
 6. 能力驗證通過後，執行 F1（4 treatments × `R` runs）與 F2（MoE replan × MoE

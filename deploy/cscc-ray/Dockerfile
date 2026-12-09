@@ -11,7 +11,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 RUN apt-get update -y && \
     apt-get install -y --no-install-recommends \
-        build-essential cmake ninja-build patch pkg-config && \
+        build-essential cmake git ninja-build patch pkg-config && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
@@ -107,12 +107,14 @@ COPY scripts/analyze_spotserve_benchmark.py \
      scripts/run_k8s_moe_f1_f2.py \
      /app/scripts/
 COPY deploy/cscc-ray/verify_image.py \
+     deploy/cscc-ray/check_dp_placement_names.py \
      deploy/cscc-ray/smoke_ray_image.py \
      deploy/cscc-ray/run_formal_f1_f2.py \
      /app/deploy/cscc-ray/
 
 RUN python -m pip check && \
     python /app/deploy/cscc-ray/verify_image.py --build-time && \
+    python /app/deploy/cscc-ray/check_dp_placement_names.py && \
     mkdir -p /app/results && chown -R ray:users /app
 
 USER ray

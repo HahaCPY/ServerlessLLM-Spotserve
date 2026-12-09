@@ -1,0 +1,46 @@
+{
+  "date_taipei": "2026-11-12",
+  "scope": "local_planner_capacity_memory_and_cost_correction_not_serving_resize",
+  "status": "cpu_contracts_and_local_regressions_passed_runtime_integration_incomplete",
+  "implemented": [
+    "Resident planning requires a valid current live source plan, not just a cold-start shape profile.",
+    "Only unchanged source plans are currently eligible for resident serving; unsupported changes return transition_blocked before legacy recreate callbacks.",
+    "No-op planning preserves actual source worker order and rejects batch, membership, missing-GPU and expert-mapping changes.",
+    "Occupied surviving workers are not mistaken for missing idle-spare GPU capacity.",
+    "No-op load and migration costs remain zero even with legacy cold-start fallback estimates.",
+    "Full repacked weight allocations and per-position metadata overhead are included in explicit context-mapping staging budgets.",
+    "Cold-start and TCP-proxy KV estimates carry distinct semantics; initial-EP-fraction expert movement estimates were removed.",
+    "Missing, invalid or nonfinite expert movement costs remain unknown and do not become measured zero.",
+    "Transition rejection details are preserved in replanning metrics."
+  ],
+  "validation": {
+    "new_transition_router_snapshot_and_cost_tests_passed": 19,
+    "model_context_tests_passed": 35,
+    "local_cpu_suite_tests_run": 166,
+    "local_cpu_suite_tests_passed": 165,
+    "local_cpu_suite_tests_skipped": 1,
+    "local_cpu_suite_failures": 0,
+    "local_cpu_suite_errors": 0,
+    "dependency_free_planner_placement_and_migration_functions_passed": 56,
+    "multiprocess_gloo_transfer_and_rollback_included": true,
+    "source_fence_ipc_and_four_rank_test_double_loop_included": true,
+    "router_snapshot_tests_use_actual_extracted_method_not_full_ray_router": true,
+    "initial_harness_issue": "Multiprocessing spawn cannot reload a stdin main file; rerunning through python -m unittest passed without weakening the tests.",
+    "syntax_checked": true,
+    "git_diff_check_passed": true
+  },
+  "unchanged_safety_boundaries": [
+    "Source pause and idle weight staging remain mutually exclusive; their native serving integration is not implemented by this correction.",
+    "The source-only pause still rejects KV connectors, EPLB and unsupported execution modes.",
+    "Legacy recreate and elastic resize cannot bypass the resident-weight requirement.",
+    "Original and MoE stateful treatments retain the same resident-context requirement and closed formal gate."
+  ],
+  "cscc_modified": false,
+  "gpu_job_submitted": false,
+  "immutable_r9_archives_overwritten": false,
+  "engine_pause_resume_verified": false,
+  "serving_resize_verified": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false,
+  "next_boundary": "Validate the prepared native source-pause canary on the installed r9 image, then implement one transaction-authorized pause/staging/EngineCore/KV/frontend transition without deleting the existing exclusion checks."
+}

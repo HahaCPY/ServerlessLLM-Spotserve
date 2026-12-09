@@ -1,0 +1,63 @@
+{
+  "date": "2026-11-15",
+  "scope": "local_CPU_runner_contracts_and_user_returned_head_environment_only",
+  "external_environment_check": {
+    "submission_id": "inspect-experiment-runtime-20261115-151855-31197",
+    "status": "SUCCEEDED",
+    "hostname": "ray-session-head-w2s9j",
+    "python": "/home/ray/anaconda3/bin/python",
+    "python_site_packages": "python3.11",
+    "ray": "2.58.0",
+    "torch": "2.9.0+cu128",
+    "vllm": "0.11.2",
+    "module_specs_present": true,
+    "context_checker_file_exists": true,
+    "running_image_digest_verified": false,
+    "worker_runtime_verified": false,
+    "GPU_requests_added_by_check": false
+  },
+  "new_diagnostic": {
+    "runner": "deploy/cscc-ray/run_qwen_fixed_history_logits.py",
+    "maximum_GPU_workers": 4,
+    "maximum_engine_loads": 2,
+    "sequential_EP_sizes": [2, 4],
+    "token_prefixes": ["fixed_prompt", "fixed_prompt_plus_EP2_reference_16_tokens"],
+    "measurements_per_prefix_per_EP": 2,
+    "raw_vocabulary_logits_saved": true,
+    "history_mode": "recomputed_same_token_prefix_not_imported_historical_KV",
+    "retries": 0,
+    "cleanup_before_next_engine_required": true,
+    "image_rebuild_required": false,
+    "full_checkpoint_content_hash_verified": false,
+    "formal_profile_job": false,
+    "scope": "diagnostic_measurements_only_no_numeric_tolerance_pass"
+  },
+  "CPU_validation": {
+    "modules": [
+      "test_qwen_numerics_preflight",
+      "test_qwen_fixed_history_runner",
+      "test_native_context_canary"
+    ],
+    "tests_run": 53,
+    "tests_passed": 52,
+    "tests_skipped": 1,
+    "failures": 0,
+    "new_runner_tests_passed": 13,
+    "extracted_archive_isolated_stdlib_dry_run": true,
+    "git_diff_check": true,
+    "native_Qwen_inference_executed": false
+  },
+  "archive": {
+    "name": "qwen-fixed-history-logits-20261115-r1.tar.gz",
+    "sha256": "c55afb073a03cb37b33d5314cc392f5b8d0b66263450568c3d1ef1340fd4b5dd",
+    "files": 5,
+    "contains_model": false,
+    "contains_credentials": false
+  },
+  "job_submitted_by_assistant": false,
+  "cross_configuration_logits_measured": false,
+  "original_Granite_failure_resolved": false,
+  "Qwen_KV_handoff_verified": false,
+  "multi_instance_resident_path_completed": false,
+  "formal_ready": false
+}

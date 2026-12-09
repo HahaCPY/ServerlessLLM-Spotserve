@@ -6,7 +6,7 @@ test，以及正式 F1/F2 的單一 Ray Job wrapper。
 > 目前狀態：專案 image 已在 CSCC 以 `X-CSCC-Image` 驗證；8-GPU／8-node smoke 與
 > 2-worker TCP probe 已通過。`run_formal_f1_f2.py` 會用 Ray Node ID 取代平台沒有提供的
 > `worker_id_*` resources、固定 8 個 workers、啟動本次 Job 專用的 ServerlessLLM control
-> plane，然後執行 profile 與單次 F1/F2。trace 是受控的 logical graceful preemption，不能
+> plane，然後依序執行 smoke、profile、core probe、三次配對 F1/F2 與 report。trace 是受控的 logical graceful preemption，不能
 > 說成平台真的刪除了 Pod 或證明了不同 physical host。
 
 ## 1. 這個映像包含什麼
@@ -42,8 +42,8 @@ test，以及正式 F1/F2 的單一 Ray Job wrapper。
 10. 平台是否允許在 Ray worker 設定自訂 resources，或至少能查到 stable worker/node ID。
 11. 是否能讓 8 個 workers 在整個實驗期間常駐；官方預設 idle worker 約一分鐘會停止，
     但本實驗的 trace 必須保留 stable worker ID 並在稍後執行 `add`。
-12. Ray session 的執行時間上限至少 8 小時；完整 profile 與 6 個唯一 formal runs 不能被
-    queue/session lifetime 截斷。
+12. Ray session 的執行時間上限至少 12 小時；完整 profile 與 18 個唯一 formal runs 不能被
+    queue/session lifetime 截斷。平台上限若不足，先停止，不可把跨 session 的環境差異隱藏。
 
 ## 3. 建置 reference image，再由管理員確認如何接到 Managed Ray
 
@@ -251,22 +251,29 @@ ray job stop --address "$RAY_ADDRESS" <job-id>
 重送同一個 smoke job 一次。若持續數分鐘仍為 `503`，停止重試並交由管理員查看叢集啟動
 原因。
 
-## 8. 正式單次 F1/F2
+## 8. 正式三次配對 F1/F2
 
 正式 protocol 固定使用同一個 Qwen1.5-MoE checkpoint、同一份 8192-input／2048-output
 workload 與 `8 → 7 → 8 → 6 → 7 → 8` logical capacity trace。F1 執行 Rerouting、
 Reparallelization、Original SpotServe、MoE-SpotServe；F2 對 MoE-aware Reparallelization 與
 MoE-aware Migration 做 2×2 ablation。F1 Original 與 MoE-SpotServe 分別等同 F2 的
-off/off 與 on/on，所以 F2 引用這兩列，只需 6 次唯一 formal GPU runs。
+off/off 與 on/on，所以 F2 在每輪引用這兩列。每輪只需 6 次唯一 formal GPU runs；正式
+`R=3` 共 18 次，F1/F2 各 treatment 的有效樣本數都是 3。
 
 提交前必須在沒有既存 Ray session 的狀態下設定 `X-CSCC-GPUs: 8` 與
 `X-CSCC-Gang: true`。平台會等 8 張 GPU 同時可用才一起啟動 workers；程式內再以八個
 `{"CPU": 1, "GPU": 1}` bundles 的 placement group 作第二層 fail-closed gate。詳見
-[CSCC gang scheduling](https://www.cs.nthu.edu.tw/~cscc/site/manual/zh/use-cases/ray-placement-group-gang/)。
-正式命令使用 `WAIT_SECONDS=0`，代表程式端不設 GPU 等待期限；平台本身的 session/queue
-最長執行時間仍然有效。
+[CSCC gang scheduling](https://nthu-cscc.github.io/CSCC_AI_Platform_Documentation/use-cases/ray-placement-group-gang/)。
+正式命令使用 `WAIT_SECONDS=3600`，作為 Job 啟動後 placement group 的第二層等待上限；
+平台層的 `X-CSCC-Gang: true` 仍負責 8 個 GPU workers 的 all-or-none 啟動。Ray session 的
+queue/project 執行期限仍然有效，提交前必須確認期限足以跑完全部階段。
 
 完整命令、輸出與解讀限制見 [FORMAL_F1_F2.md](FORMAL_F1_F2.md)。
+正式 Job 的 runtime env 必須包含 `SLLM_ALLOW_RAY_NODE_ID_WORKERS=1` 與
+`SLLM_DIRECT_VLLM_NO_STORE=1`，使遠端 scheduler/backend actors 收到與本機 subprocess
+相同的 Managed Ray 設定；參考 [formal-runtime-env.json](formal-runtime-env.json)。
+同一份 runtime env 也需包含共享 checkout 的 `PYTHONPATH`，並在遠端確認 `utils_file`
+與 Managed Ray fallback 能力，避免 actor 載入 image 中舊版 `sllm`。
 
 ## 9. 常見失敗與最小診斷
 

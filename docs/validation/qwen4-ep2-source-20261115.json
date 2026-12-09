@@ -1,0 +1,90 @@
+{
+  "scope": "isolated_four_GPU_Qwen_EP2_source_fence_and_KV_export_implementation_CPU_only",
+  "date_taipei": "2026-11-15",
+  "status": "source_boundary_implemented_native_execution_unverified",
+  "files": [
+    "sllm/vllm_qwen4_source.py",
+    "sllm/spot/qwen4_source_fence.py",
+    "sllm_store/vllm_patch/runtime_qwen4_source.patch",
+    "tests/spotserve_test/test_qwen4_source.py"
+  ],
+  "source_protocol": {
+    "opt_in": "spotserve_qwen4_ep2_source",
+    "source_EP_size": 2,
+    "TP": 1,
+    "PP": 1,
+    "architecture": "Qwen2MoeForCausalLM",
+    "dtype": "bfloat16",
+    "connector": "SpotServeNixlConnector",
+    "KV_buffer": "cuda",
+    "single_client_covers_all_source_cores": true,
+    "freeze_uses_existing_ordered_coordinator_stream": true,
+    "export_requires_native_all_rank_idle": true,
+    "all_local_requests_validated_before_first_pin": true,
+    "idle_rank_returns_explicit_empty_coverage": true,
+    "leases_use_bounded_relative_durations": true,
+    "exports_are_not_replayed": true,
+    "uncertain_export_keeps_source_frozen_and_pins_held": true,
+    "exported_source_resume_requires_receiver_reconciliation": true,
+    "source_release_supported": false
+  },
+  "validation": {
+    "new_source_suite_with_pinned_source_fixture": {
+      "run": 22,
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0,
+      "includes": [
+        "EP2_source_preflight_and_two_rank_client_fence",
+        "source_only_admission_gate",
+        "multiple_requests_and_empty_peer_export",
+        "frozen_metadata_and_request_objects_preserved",
+        "pin_and_export_failure_preserves_source",
+        "lease_and_no_replay_rules",
+        "patch_apply_and_reverse_check_on_temporary_pinned_vLLM_0_11_2_source",
+        "non_opt_in_EP4_dispatch_retains_old_behavior"
+      ]
+    },
+    "related_unit_regressions_without_optional_source_fixture_integration": {
+      "run": 116,
+      "passed": 109,
+      "failed": 0,
+      "skipped": 7,
+      "overlap_with_new_source_suite": true
+    },
+    "expanded_suite_with_old_socket_multiprocess_integration": {
+      "status": "interrupted_after_no_result",
+      "passed_claimed": false,
+      "retried": false
+    },
+    "patch_format": "passed_after_hunk_count_and_trailing_context_correction",
+    "new_Python_AST_and_whitespace": "passed"
+  },
+  "unchanged_sha256": {
+    "deploy/cscc-ray/run_formal_f1_f2.py": "c24a02735f4a46115e406db86244592ec81c89c6944c4cbb72c45d1eb52e51c4",
+    "scripts/run_k8s_moe_f1_f2.py": "5ddf39494d8e798bc3a8a4e1586eefa3440863af06ea525af4d60857623433a2",
+    "benchmarks/spotserve/formal/k8s_qwen15_moe_a27b_8gpu.json": "d3ad241ebe3084a22ebe6df4567f013d957aadbc7f9230f76dec2fdb5e580cb2",
+    "benchmarks/spotserve/formal/k8s_qwen15_moe_a27b_8gpu_trace_plan.json": "cdcc1c919a057aaa79ef85a0855959c2ed0cf07c3aa42e064b6ab5724395eb11",
+    "sllm/vllm_context_fence.py": "9bc8c1edeec35eef8a5ec123d815032b2a249a916637bcb95366b709adcc6f05",
+    "sllm/vllm_nixl_handoff.py": "052377f8cddf0d2b1bcc83d6ae59257c4c3c016b8a295737d7e5532a3c1b3555",
+    "sllm/spot/context_fence_adapter.py": "f15cad14331ace68150affb130d08eb7b327886d7a55c13e77ccc27564b48e70",
+    "sllm/routers/roundrobin_router.py": "ca9ef274e8827b0d6add9724e9b6831d9d15010cb83081f01dda9989e1d35485"
+  },
+  "not_yet_connected": [
+    "existing_EP2_target_native_receive_hold_commit_and_all_rank_wake",
+    "all_source_requests_and_both_source_rank_receipt_coverage",
+    "unrelated_instance_safe_router_publication",
+    "receipt_bound_physical_source_retirement",
+    "combined_Qwen_numerical_and_KV_continuation_GPU_evidence",
+    "four_GPU_F1_F2_entrypoint"
+  ],
+  "CSCC_job_submitted": false,
+  "GPU_demand_added": false,
+  "model_loaded": false,
+  "image_built_or_changed": false,
+  "production_serving_files_changed": false,
+  "eight_GPU_version_changed": false,
+  "native_KV_transfer_verified": false,
+  "kv_handoff_verified": false,
+  "formal_ready": false
+}

@@ -59,6 +59,8 @@ F2_REPLAY_CONTROLS = (
 )
 DYNAMIC_F1 = {"reparallelization", "original_spotserve", "moe_spotserve"}
 DYNAMIC_F2 = set(F2_TREATMENTS)
+LOCAL_GRANITE_PROTOCOL = "local_granite_4gpu_initial_v1"
+K8S_QWEN_PROTOCOL = "k8s_qwen_moe_8gpu_v1"
 
 
 class ExperimentError(RuntimeError):
@@ -291,8 +293,22 @@ def validate_spec(spec: Mapping[str, Any]) -> None:
     if not model.get("path"):
         raise ExperimentError("model.path is required")
     cluster = spec.get("cluster", {})
-    if int(cluster.get("required_gpus", 0)) != 8:
-        raise ExperimentError("cluster.required_gpus must be exactly 8")
+    protocol = spec.get("protocol", K8S_QWEN_PROTOCOL)
+    if protocol not in {K8S_QWEN_PROTOCOL, LOCAL_GRANITE_PROTOCOL}:
+        raise ExperimentError("unsupported experiment protocol")
+    local = protocol == LOCAL_GRANITE_PROTOCOL
+    expected_gpus = 4 if local else 8
+    if int(cluster.get("required_gpus", 0)) != expected_gpus:
+        raise ExperimentError(f"cluster.required_gpus must be exactly {expected_gpus}")
+    if local and (
+        cluster.get("minimum_gpu_nodes") != 4 or cluster.get("gpus_per_worker") != 1
+        or cluster.get("require_single_physical_host") is not True
+        or cluster.get("require_physical_host_markers") is not True
+        or model.get("architectures") != ["GraniteMoeForCausalLM"]
+        or model.get("dtype") != "bfloat16"
+        or model.get("gpu_memory_utilization") != 0.9
+    ):
+        raise ExperimentError("local Granite protocol requires four isolated BF16 workers on one marked host")
     if int(cluster.get("minimum_gpu_nodes", 0)) < 2:
         raise ExperimentError("cluster.minimum_gpu_nodes must be at least 2")
 
@@ -322,6 +338,11 @@ def validate_spec(spec: Mapping[str, Any]) -> None:
         raise ExperimentError(
             "preemption progress window must contain the target and remain inside decode"
         )
+    if workload.get("preemption_progress_window_policy") != "diagnostic_only":
+        raise ExperimentError(
+            "preemption_progress_window_policy must be diagnostic_only; "
+            "formal validity is based on the fixed trace and in-flight work"
+        )
     if float(workload.get("preemption_time_s", 0.0)) <= float(
         workload.get("measured_start_s", 0.0)
     ):
@@ -346,6 +367,12 @@ def validate_spec(spec: Mapping[str, Any]) -> None:
     initial_instances = int(initial.get("sllm_instances", 0))
     if initial_instances <= 0:
         raise ExperimentError("initial_parallel.sllm_instances must be positive")
+    if local and (
+        shape_signature(initial) != (1, 1, 1, 1, True) or initial_instances != 2
+        or cluster.get("minimum_migration_headroom_gpus") != 2
+        or spec.get("experiment", {}).get("maximum_recovery_target_gpus") != 2
+    ):
+        raise ExperimentError("local Granite protocol requires two EP1 sources and two spare GPUs")
     initial_deployment_gpus = initial_gpus * initial_instances
     cluster_gpus = int(cluster["required_gpus"])
     if initial_deployment_gpus > cluster_gpus:
@@ -374,10 +401,12 @@ def validate_spec(spec: Mapping[str, Any]) -> None:
             raise ExperimentError(
                 f"{shape_label(shape)}: cross-node Ray-DP candidate must use TP=1"
             )
-        if not ep or tp * dp <= 1:
+        if not ep or (tp * dp <= 1 and not local):
             raise ExperimentError(
                 f"{shape_label(shape)}: every candidate must use EP>1"
             )
+        if local and (pp != 1 or dp not in (1, 2, 4)):
+            raise ExperimentError("local Granite candidates must use TP=PP=1 and EP1/EP2/EP4")
         expected = tp * pp * dp * replicas
         if expected != int(shape.get("num_gpus", 0)):
             raise ExperimentError(
@@ -389,6 +418,16 @@ def validate_spec(spec: Mapping[str, Any]) -> None:
             )
 
     experiment = spec.get("experiment", {})
+    moe_policy = experiment.get("moe_selection_policy", "spotserve_algorithm1")
+    if moe_policy not in {"spotserve_algorithm1", "spotserve_algorithm1_moe"}:
+        raise ExperimentError("unsupported experiment.moe_selection_policy")
+    if moe_policy == "spotserve_algorithm1_moe":
+        horizon = experiment.get("transition_amortization_requests")
+        if type(horizon) is not int or horizon <= 0:
+            raise ExperimentError(
+                "MoE selection requires a positive integer "
+                "experiment.transition_amortization_requests"
+            )
     if int(experiment.get("formal_repeats", 0)) < 1:
         raise ExperimentError("formal_repeats must be positive")
     if int(experiment.get("profile_repeats", 0)) < 2:
@@ -711,6 +750,11 @@ def validate_cluster_profile(
             raise ExperimentError(
                 "physical-host markers are missing; pod count is not host count"
             )
+        if cluster.get("require_single_physical_host") and (
+            len(markers) != 1 or any(len(node.get("physical_host_markers", [])) != 1
+                                     for node in profile.get("nodes", []))
+        ):
+            raise ExperimentError("single-host protocol requires one identical physical-host marker on every worker")
     maximum_used = int(cluster.get("maximum_initial_gpu_memory_used_mib", 1024))
     busy = [
         row["gpu"]["uuid"]
@@ -1207,9 +1251,18 @@ def _routed_expert_weight_bytes(
         )
         or 0
     )
+    if not intermediate and (
+        model_config.get("model_type") == "granitemoe"
+        or "GraniteMoeForCausalLM" in model_config.get("architectures", [])
+    ):
+        # Pinned vLLM GraniteMoeMoE passes this field to FusedMoE. It is
+        # the gated routed-expert width, not Qwen's shared/dense MLP width.
+        # Do not guess that intermediate_size has this meaning for other
+        # architectures merely because an MoE-specific field is absent.
+        intermediate = int(model_config.get("intermediate_size", 0) or 0)
     if not layers or not hidden or not experts or not intermediate:
         raise ExperimentError("model config lacks routed-expert weight geometry")
-    # Qwen MoE routed experts use gated MLPs: gate/up/down projections.
+    # Qwen and Granite MoE routed experts use gate/up/down projections.
     return 3 * layers * experts * hidden * intermediate * dtype_bytes
 
 
@@ -1231,7 +1284,6 @@ def build_capability(
     )
     bandwidth = float(network["minimum_throughput_gbps"])
     transfer_ms = kv_bytes * 8 / (bandwidth * 1e9) * 1000
-    initial_ep = int(spec["initial_parallel"]["data_parallel_size"])
     checkpoint_weight_bytes = int(
         manifests[0].get("total_weight_bytes", 0)
     )
@@ -1245,27 +1297,29 @@ def build_capability(
     supported = []
     for profile in profiles:
         shape = profile["shape"]
-        target_ep = int(shape["data_parallel_size"])
-        movement_fraction = abs(initial_ep - target_ep) / max(initial_ep, target_ep)
-        moved_expert_bytes = estimated_expert_weight_bytes * movement_fraction
-        movement_ms = moved_expert_bytes * 8 / (bandwidth * 1e9) * 1000
         supported.append({
             **shape,
             "batch_size": int(spec["workload"].get("max_num_seqs", 16)),
             "latency_estimate_ms": float(profile["latency_avg_ms"]),
             "throughput_estimate_req_s": float(profile["throughput_req_s"]),
             "load_time_estimate_ms": float(profile["deployment_ready_latency_ms"]),
+            "load_cost_semantics": "cold_start_engine_construction_not_resident_transition",
             "migration_cost_estimate_ms": transfer_ms,
-            "expert_weight_movement_cost_estimate_ms": movement_ms,
-            "expert_weight_movement_bytes_estimate": int(
-                moved_expert_bytes
-            ),
+            "migration_cost_semantics": "one_request_kv_tcp_proxy_not_verified_transition",
+            # A shape profile has no current source-rank ownership, mapping or
+            # revision. Recompute movement from actual resident shards at each
+            # transition; an initial-EP fraction is neither observed nor zero.
+            "expert_weight_movement_cost_estimate_ms": None,
+            "expert_weight_movement_bytes_estimate": None,
+            "resident_transition_verified": False,
             "reason": "measured_exact_workload_k8s_ep_profile",
             "profile_artifact": str(profile["artifact"]),
             "profile_sha256": str(profile["artifact_sha256"]),
         })
     return {
         "source": "measured_k8s_offline_profiles",
+        "scope": "measured_service_and_cold_start_shapes_not_resident_transitions",
+        "resident_transition_verified": False,
         "hardware_fingerprint": hardware["hardware_fingerprint"],
         "network_profile_sha256": digest_value(network),
         "network_cost_measurement_kind": "pod_to_pod_tcp_proxy_not_nixl",
@@ -1370,6 +1424,16 @@ def ensure_candidate_profiles(
     network: Mapping[str, Any], prompts: list[str], output: Path, endpoint: str,
     ray_address: str, ray_namespace: str, force: bool, cache_only: bool = False,
 ) -> list[dict[str, Any]]:
+    collection = spec["experiment"].get("profile_collection", {})
+    if not isinstance(collection, Mapping):
+        raise ExperimentError("profile_collection must be an object")
+    collection_id = None
+    if collection.get("policy") == "measure_this_job":
+        collection_id = collection.get("collection_id")
+        if not isinstance(collection_id, str) or not collection_id.strip():
+            raise ExperimentError("measure_this_job requires a profile collection ID")
+    elif collection and collection.get("policy") != "matching_cache":
+        raise ExperimentError("unsupported profile collection policy")
     generated = output / "generated" / "profiles"
     full_workload_path = generated / "profile-workload-full.jsonl"
     short_workload_path = generated / "profile-workload-short.jsonl"
@@ -1395,6 +1459,9 @@ def ensure_candidate_profiles(
         label = shape_label(shape)
         artifact_path = output / "profiles" / f"{label}.json"
         profile_input_hash = digest_value({
+            # New job: new collection ID forces actual calibration. Later
+            # phases of the same job use the frozen measurements, not reruns.
+            **({"profile_collection_id": collection_id} if collection_id is not None else {}),
             "shape": shape,
             "hardware": hardware["hardware_fingerprint"],
             "worker_placement": hardware.get("nodes", []),
@@ -1408,7 +1475,8 @@ def ensure_candidate_profiles(
         })
         if artifact_path.is_file() and not force:
             prior = read_json(artifact_path)
-            if prior.get("profile_input_hash") == profile_input_hash:
+            if (prior.get("profile_input_hash") == profile_input_hash
+                    and (collection_id is None or prior.get("profile_collection_id") == collection_id)):
                 if prior.get("status") == "passed":
                     passing.append(prior)
                     continue
@@ -1475,6 +1543,9 @@ def ensure_candidate_profiles(
             "shape": dict(shape),
             "matrix": str(matrix_path),
         }
+        if collection_id is not None:
+            artifact["profile_collection_id"] = collection_id
+            artifact["profile_collection_policy"] = "measure_this_job"
         try:
             summaries = execute_benchmark(
                 matrix_path, endpoint, ray_address, ray_namespace,
@@ -1485,10 +1556,10 @@ def ensure_candidate_profiles(
             if len(summaries) != repeats * 2:
                 raise ExperimentError(f"{label}: incomplete profile repeats")
             short_summaries = [
-                row for row in summaries if "-short-r" in str(row.get("name", ""))
+                row for row in summaries if "-short-r" in str(row.get("run_name", ""))
             ]
             full_summaries = [
-                row for row in summaries if "-full-r" in str(row.get("name", ""))
+                row for row in summaries if "-full-r" in str(row.get("run_name", ""))
             ]
             if len(short_summaries) != repeats or len(full_summaries) != repeats:
                 raise ExperimentError(f"{label}: profile length pairing is incomplete")
@@ -1795,6 +1866,13 @@ def formal_deploy_config(
     flags = treatment_flags(experiment, treatment)
     moe_replan = flags.pop("moe_reparallelization")
     moe_migration = flags.pop("moe_migration")
+    # Preserve the paper baseline. Only explicitly registered MoE treatments
+    # use the extension; it rejects unknown source-aware movement costs rather
+    # than interpreting a cold-start shape profile as a transition profile.
+    selection_policy = (
+        spec["experiment"].get("moe_selection_policy", "spotserve_algorithm1")
+        if moe_replan else "spotserve_algorithm1"
+    )
     true_kv_restore = flags["recovery_policy"] == "stateful_recovery"
     backend["allow_experimental_cross_node_kv_restore"] = true_kv_restore
     router = config["router_config"]
@@ -1802,7 +1880,7 @@ def formal_deploy_config(
     router["require_native_kv_restore"] = true_kv_restore
     router["enable_stateful_target_planner"] = True
     router["reparallelization_config"] = {
-        "selection_policy": "spotserve_algorithm1",
+        "selection_policy": selection_policy,
         "queue_model": "none",
         "enable_workload_cost_model": True,
         "workload_window_s": 180,
@@ -1841,9 +1919,26 @@ def formal_deploy_config(
             "make_before_break" if true_kv_restore else "break_before_make"
         ),
         "migration_requires_live_source": true_kv_restore,
-        "require_free_gpu_overlap": true_kv_restore,
+        # Original and all MoE ablations require the same resident-weight
+        # semantics. Until a real transport is connected, reject a recreate
+        # transition before draining/aborting the source instead of counting
+        # fresh checkpoint loading plus native KV as SpotServe migration.
+        "require_model_context_reuse": true_kv_restore,
+        # Resident transitions use surviving owners plus a measured staging
+        # memory budget. Idle-spare GPU overlap was a recreate limitation.
+        # The serving transition remains independently blocked until connected.
+        "require_free_gpu_overlap": False,
         "drain_timeout_s": 600,
     }
+    if selection_policy == "spotserve_algorithm1_moe":
+        router["reparallelization_config"]["transition_amortization_requests"] = (
+            spec["experiment"]["transition_amortization_requests"]
+        )
+    if spec.get("protocol") == LOCAL_GRANITE_PROTOCOL:
+        # A healthy EP1 and the outgoing pinned EP1 remain alive while the
+        # target is prepared. Four allocated cards leave only two for it.
+        router["reparallelization_config"]["max_data_parallel_size"] = min(
+            2, router["reparallelization_config"]["max_data_parallel_size"])
     router["context_migration_config"] = {
         "emit_candidate_component_costs": True,
         "require_target_runtime_reuse": True,
@@ -1869,21 +1964,21 @@ def formal_deploy_config(
         "treatment": treatment,
         "moe_reparallelization": moe_replan,
         "moe_migration": moe_migration,
+        "selection_policy": selection_policy,
+        "transition_amortization_requests": (
+            router["reparallelization_config"].get("transition_amortization_requests")
+        ),
         "kv_state_restore": true_kv_restore,
         "transition_mode": (
             "make_before_break" if true_kv_restore else "break_before_make"
         ),
         "source_context_ownership": "vllm_engine",
         "persistent_context_daemon": False,
+        "resident_model_context_required": true_kv_restore,
+        "resident_model_context_transport_connected": False,
         "experimental_cross_node_kv_restore": true_kv_restore,
-        "required_overlap_headroom_gpus": (
-            max(
-                int(row["num_gpus"])
-                for row in capability["supported_configs"]
-            )
-            if true_kv_restore
-            else 0
-        ),
+        "required_overlap_headroom_gpus": 0,
+        "resident_staging_memory_verified": False,
         "expert_parallel_required": True,
     }
     return config
@@ -2105,12 +2200,22 @@ def audit_formal_runtime_evidence(
         trace_groups[str(notice_time)] = {
             "matched_instance_events": len(matching),
             "checks": checks,
+            "required_checks": [
+                "instance_hit", "progress_observed", "inflight_request"
+            ],
+            "target_window_is_diagnostic": True,
         }
-        if not all(checks.values()):
+        required = {
+            key: checks[key]
+            for key in (
+                "instance_hit", "progress_observed", "inflight_request"
+            )
+        }
+        if not all(required.values()):
             raise ExperimentError(
                 f"{experiment}/{treatment}: preemption group at "
                 f"{notice_time}s failed evidence gates: "
-                f"{[name for name, passed in checks.items() if not passed]}"
+                f"{[name for name, passed in required.items() if not passed]}"
             )
 
     flags = treatment_flags(experiment, treatment)
@@ -2166,6 +2271,85 @@ def audit_formal_runtime_evidence(
     }
 
 
+def formal_progress_evidence(
+    spec: Mapping[str, Any], summary: Mapping[str, Any]
+) -> tuple[int, dict[str, bool], dict[str, bool]]:
+    """Separate treatment-independent validity gates from progress diagnostics."""
+    expected_preemption_groups = len({
+        float(event["time_s"])
+        for event in load_trace_plan(spec)["events"]
+        if event["event"] == "preempt"
+    })
+    required = {
+        "notice groups": int(
+            summary.get("preemption_notice_events", 0)
+        ) >= expected_preemption_groups,
+        "progress snapshot": int(
+            summary.get("preemption_progress_observed_events", 0)
+        ) >= expected_preemption_groups,
+        "in-flight request": int(
+            summary.get("preemption_inflight_request_count", 0)
+        ) >= expected_preemption_groups,
+        "before decode completion": int(
+            summary.get("preemption_generated_tokens_max", 0)
+        ) < int(spec["workload"]["output_tokens"]),
+    }
+    diagnostics = {
+        # This is deliberately not a validity gate.  The fixed trace and
+        # paired arrivals must stay identical even when a treatment changes
+        # decode speed; otherwise faster/slower treatments are selectively
+        # discarded by an outcome-dependent token window.
+        "target decode window": int(
+            summary.get("preemption_requests_in_progress_window", 0)
+        ) >= expected_preemption_groups,
+    }
+    return expected_preemption_groups, required, diagnostics
+
+
+def moe_migration_evidence_gates(
+    summary: Mapping[str, Any]
+) -> dict[str, bool]:
+    """Evidence required before an F2 cell is called MoE-aware migration."""
+    attempts = int(
+        summary.get("context_migration_placement_handshake_attempts", 0)
+    )
+    successes = int(
+        summary.get("context_migration_placement_handshake_successes", 0)
+    )
+    return {
+        "migration event": int(summary.get("context_migration_events", 0)) > 0,
+        "runtime route histogram": int(
+            summary.get("context_migration_moe_route_histogram_available_count", 0)
+        ) > 0 and "vllm_runtime_topk" in str(
+            summary.get("context_migration_moe_route_histogram_sources", "")
+        ),
+        "target expert placement": int(
+            summary.get("context_migration_moe_target_placement_available_count", 0)
+        ) > 0,
+        "target placement fingerprint": bool(
+            str(
+                summary.get(
+                    "context_migration_selected_target_expert_placement_fingerprints",
+                    "",
+                )
+            )
+        ),
+        "placement handshake": attempts > 0 and successes == attempts,
+        "placement handshake not stale": int(
+            summary.get("context_migration_placement_handshake_stale", 0)
+        ) == 0,
+        "rank-locality observation": int(
+            summary.get("context_migration_moe_rank_locality_available_count", 0)
+        ) > 0,
+        "physical dispatch observation": int(
+            summary.get(
+                "context_migration_moe_physical_dispatch_traffic_available_count",
+                0,
+            )
+        ) > 0,
+    }
+
+
 def validate_run_summary(
     spec: Mapping[str, Any], summary: Mapping[str, Any], experiment: str,
     treatment: str, metrics_path: Path,
@@ -2176,30 +2360,11 @@ def validate_run_summary(
         )
     if int(summary.get("trace_replay_success", 0)) != 1:
         raise ExperimentError(f"{experiment}/{treatment}: trace replay failed")
-    expected_preemption_groups = len({
-        float(event["time_s"])
-        for event in load_trace_plan(spec)["events"]
-        if event["event"] == "preempt"
-    })
+    expected_preemption_groups, progress_gates, progress_diagnostics = (
+        formal_progress_evidence(spec, summary)
+    )
     if int(summary.get("instances_marked_preempting", 0)) < expected_preemption_groups:
         raise ExperimentError(f"{experiment}/{treatment}: preemption was not observed")
-    progress_gates = {
-        "notice groups": int(
-            summary.get("preemption_notice_events", 0)
-        ) >= expected_preemption_groups,
-        "progress snapshot": int(
-            summary.get("preemption_progress_observed_events", 0)
-        ) >= expected_preemption_groups,
-        "in-flight request": int(
-            summary.get("preemption_inflight_request_count", 0)
-        ) >= expected_preemption_groups,
-        "target decode window": int(
-            summary.get("preemption_requests_in_progress_window", 0)
-        ) >= expected_preemption_groups,
-        "before decode completion": int(
-            summary.get("preemption_generated_tokens_max", 0)
-        ) < int(spec["workload"]["output_tokens"]),
-    }
     failed_progress = [
         name for name, passed in progress_gates.items() if not passed
     ]
@@ -2207,6 +2372,14 @@ def validate_run_summary(
         raise ExperimentError(
             f"{experiment}/{treatment}: invalid preemption progress: "
             f"{failed_progress}"
+        )
+    if not all(progress_diagnostics.values()):
+        print(
+            f"[k8s-moe-f1-f2] diagnostic: {experiment}/{treatment} "
+            "did not place every fixed-time preemption inside the calibrated "
+            "384--640-token window; the run remains valid because it had "
+            "in-flight work and used the identical fixed trace",
+            flush=True,
         )
     validate_generated_tokens(
         summary,
@@ -2400,9 +2573,15 @@ def validate_run_summary(
         "full_moe_spotserve_replay",
     }
     if treatment in moe_migration_treatments:
-        sources = str(summary.get("context_migration_moe_route_histogram_sources", ""))
-        if "vllm_runtime_topk" not in sources:
-            raise ExperimentError("MoE-aware run lacks runtime top-k routing evidence")
+        migration_gates = moe_migration_evidence_gates(summary)
+        failed_migration = [
+            name for name, passed in migration_gates.items() if not passed
+        ]
+        if failed_migration:
+            raise ExperimentError(
+                f"{experiment}/{treatment}: MoE migration gates failed: "
+                f"{failed_migration}"
+            )
     return audit_formal_runtime_evidence(
         spec, summary, experiment, treatment, metrics_path
     )
@@ -2474,6 +2653,7 @@ def run_one_formal(
     endpoint: str, ray_address: str, ray_namespace: str, experiment: str,
     treatment: str, repeat: int,
 ) -> dict[str, Any]:
+    formal_started_at = time.monotonic()
     matrix_path, deploy_path = write_one_run_artifacts(
         spec, hardware, capability, prompts, output, experiment, treatment,
         repeat, endpoint,
@@ -2501,6 +2681,7 @@ def run_one_formal(
             spec["experiment"]["formal_repeats"]
         ),
         "completed_at": taipei_now(),
+        "formal_wall_clock_s": time.monotonic() - formal_started_at,
         "matrix": str(matrix_path),
         "deploy_config": str(deploy_path),
         "summary": summary,
@@ -2574,9 +2755,16 @@ def reuse_f1_rows_for_f2(
 
 
 def formal_run_order(
-    seed: int, repeat: int, single_pass: bool
+    seed: int, repeat: int, single_pass: bool, experiment_selection: str = "all",
 ) -> list[tuple[str, str]]:
     """Return the pre-registered randomized order for one repeat."""
+    if experiment_selection not in {"all", "f1", "f2"}:
+        raise ExperimentError("unknown experiment selection")
+    if experiment_selection != "all":
+        treatments = F1_TREATMENTS if experiment_selection == "f1" else F2_TREATMENTS
+        cells = [(experiment_selection, treatment) for treatment in treatments]
+        random.Random(seed + repeat + (100 if experiment_selection == "f2" else 0)).shuffle(cells)
+        return cells
     if single_pass:
         cells = [
             *(("f1", treatment) for treatment in F1_TREATMENTS),
@@ -2600,9 +2788,37 @@ def formal_run_order(
 
 
 def mean_sd(rows: list[Mapping[str, Any]], key: str) -> str:
-    values = [float(row["summary"].get(key, 0.0) or 0.0) for row in rows]
-    if not values:
+    if not rows:
         return "—"
+    values = []
+    for row in rows:
+        summary = row.get("summary", {})
+        if key not in summary or summary[key] is None:
+            return "unavailable"
+        values.append(float(summary[key]))
+    deviation = statistics.stdev(values) if len(values) > 1 else 0.0
+    return f"{statistics.mean(values):.3f} ± {deviation:.3f}"
+
+
+def mean_sd_row(rows: list[Mapping[str, Any]], key: str) -> str:
+    if not rows:
+        return "—"
+    if any(key not in row or row[key] is None for row in rows):
+        return "unavailable"
+    values = [float(row[key]) for row in rows]
+    deviation = statistics.stdev(values) if len(values) > 1 else 0.0
+    return f"{statistics.mean(values):.3f} ± {deviation:.3f}"
+
+
+def mean_sd_sum(rows: list[Mapping[str, Any]], keys: tuple[str, ...]) -> str:
+    if not rows:
+        return "—"
+    values = []
+    for row in rows:
+        summary = row.get("summary", {})
+        if any(key not in summary or summary[key] is None for key in keys):
+            return "unavailable"
+        values.append(sum(float(summary[key]) for key in keys))
     deviation = statistics.stdev(values) if len(values) > 1 else 0.0
     return f"{statistics.mean(values):.3f} ± {deviation:.3f}"
 
@@ -2849,6 +3065,7 @@ def render_report(
     profiles: list[Mapping[str, Any]], pilot_gate: Mapping[str, Any] | None,
     ledger: list[Mapping[str, Any]], status: str, error: str = "",
 ) -> None:
+    selection = str(spec["experiment"].get("selection", "all"))
     trace_plan = load_trace_plan(spec)
     preemption_time_s = float(
         spec["workload"].get(
@@ -2866,10 +3083,13 @@ def render_report(
         for event in trace_plan["events"]
         if event.get("event") == "preempt"
     ]
+    local = spec.get("protocol") == LOCAL_GRANITE_PROTOCOL
     lines = [
-        "# K8s 8-GPU Qwen MoE — F1 / F2 Results",
+        ("# Single-host 4-GPU Granite MoE — " if local else "# K8s 8-GPU Qwen MoE — ")
+        + ("F1 / F2" if selection == "all" else selection.upper()) + " Results",
         "",
         f"- Status: **{status}**",
+        f"- Experiment selection: `{selection}`; status applies only to this scope.",
         f"- Generated: `{taipei_now()}`",
         f"- Model: `{spec['model']['path']}`",
         f"- Formal repeats per configuration: "
@@ -2884,14 +3104,17 @@ def render_report(
         f"- Capacity trace: `{' -> '.join(str(value) for value in trace_plan['expected_capacity_path'])} GPU`; hard maximum "
         f"`{trace_plan['maximum_gpus']} GPU`.",
         f"- Initially unavailable logical GPU slots: "
-        f"`{trace_plan.get('initially_unavailable_targets', []) or 'none (all 8 available)'}`; "
+        f"`{trace_plan.get('initially_unavailable_targets', []) or 'none (all allocated GPUs available)'}`; "
         "physical Ray workers remain allocated throughout the logical trace.",
         "- Prefix caching: disabled; every request has a unique exact-token prompt.",
         "- Network-cost caveat: planner bandwidth is a pod-to-pod TCP proxy; "
         "runtime KV movement uses NixlConnector.",
-        "- Cross-worker KV restore is an explicit experimental opt-in backed "
-        "by the CSCC NIXL canary; every formal stateful run still requires "
-        "real restored blocks and receipt evidence.",
+        ("- Single-host initial protocol: cross-worker KV, resident-weight serving transitions "
+         "and Granite inference require their own model/layout-specific correctness gate; "
+         "prior CSCC Qwen canaries are not proof for this setup." if local else
+         "- Cross-worker KV restore is an explicit experimental opt-in backed "
+         "by the CSCC NIXL canary; every formal stateful run still requires "
+         "real restored blocks and receipt evidence."),
     ]
     if error:
         lines += [f"- Blocking error: `{error}`"]
@@ -2935,7 +3158,7 @@ def render_report(
     ]
     if pilot_gate and pilot_gate.get("skipped"):
         lines += [
-            "Skipped intentionally in single-pass mode.",
+            "Skipped intentionally; the selected formal runs supply their own controls.",
             f"Reason: {pilot_gate.get('reason')}",
         ]
     elif pilot_gate:
@@ -2956,6 +3179,8 @@ def render_report(
 
     formal = [row for row in ledger if row.get("stage") == "formal"]
     for experiment, treatments in (("f1", F1_TREATMENTS), ("f2", F2_TREATMENTS)):
+        if selection != "all" and selection != experiment:
+            continue
         lines += [
             "",
             f"## {experiment.upper()} aggregate",
@@ -2984,6 +3209,36 @@ def render_report(
                 f"{mean_sd(rows, 'runtime_ep_audit_verified')} | "
                 f"{mean_sd(rows, 'replanning_avg_execution_duration_ms')} |"
             )
+        lines += [
+            "",
+            f"### {experiment.upper()} physical movement and communication evidence",
+            "",
+            "| Treatment | Formal wall-clock (s) | Moved expert shards | Moved weight bytes | Remap duration (ms) | A2A counters available | A2A collective calls | A2A tensor payload bytes |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for treatment in treatments:
+            rows = [
+                row for row in formal
+                if row["experiment"] == experiment
+                and row["treatment"] == treatment
+            ]
+            lines.append(
+                f"| {treatment} | "
+                f"{mean_sd_row(rows, 'formal_wall_clock_s')} | "
+                f"{mean_sd(rows, 'replanning_total_expert_placement_runtime_moved_expert_shards')} | "
+                f"{mean_sd(rows, 'replanning_total_expert_placement_runtime_moved_weight_bytes')} | "
+                f"{mean_sd(rows, 'replanning_avg_expert_placement_runtime_remap_duration_ms')} | "
+                f"{mean_sd(rows, 'replanning_expert_placement_runtime_all_to_all_counters_available')} | "
+                f"{mean_sd(rows, 'replanning_total_expert_placement_runtime_all_to_all_collective_calls')} | "
+                f"{mean_sd_sum(rows, ('replanning_total_expert_placement_runtime_all_to_all_observed_input_bytes', 'replanning_total_expert_placement_runtime_all_to_all_observed_output_bytes'))} |"
+            )
+        lines += [
+            "",
+            "A2A payload is the runtime-observed sparse tensor input + output "
+            "payload exposed by the expert-placement hook, not physical wire "
+            "bytes. A zero is interpretable only when `A2A counters available` "
+            "is nonzero; missing evidence is printed as `unavailable`.",
+        ]
         if experiment == "f2":
             reused = [
                 row for row in formal
@@ -2999,7 +3254,9 @@ def render_report(
                 ]
     contribution = contribution_result(
         ledger, int(spec["experiment"]["formal_repeats"])
-    )
+    ) if selection != "f2" else {
+        "status": "not_requested", "reason": "F1 is outside this batch.",
+    }
     lines += [
         "",
         "## SpotServe vs MoE-aware SpotServe contribution check",
@@ -3007,7 +3264,7 @@ def render_report(
         f"- Result: **{contribution['status']}**",
         f"- Interpretation: {contribution['reason']}",
     ]
-    if contribution["status"] != "pending":
+    if contribution["status"] not in {"pending", "not_requested"}:
         p95_delta = contribution["p95_paired_delta_ms"]
         throughput_delta = contribution["throughput_paired_delta_req_s"]
         lines += [
@@ -3029,7 +3286,9 @@ def render_report(
         ]
     f2_ablation = f2_latency_ablation_result(
         ledger, int(spec["experiment"]["formal_repeats"])
-    )
+    ) if selection != "f1" else {
+        "status": "not_requested", "reason": "F2 is outside this batch.",
+    }
     lines += [
         "",
         "## F2 p95 latency component ablation",
@@ -3056,7 +3315,11 @@ def render_report(
         "A `not_supported` result is retained as a valid negative result; the script never rewrites the workload or candidate set after seeing formal performance.",
         "",
     ]
-    (output / "results.md").write_text("\n".join(lines), encoding="utf-8")
+    report_text = "\n".join(lines)
+    (output / "results.md").write_text(report_text, encoding="utf-8")
+    (output / "experiment_results.md").write_text(
+        report_text, encoding="utf-8"
+    )
 
 
 def smoke_spec(spec: Mapping[str, Any]) -> dict[str, Any]:
@@ -3382,6 +3645,27 @@ def run_core_probe(
     return code
 
 
+def validate_batch_scope(output: Path, selection: str) -> None:
+    """Do not mix independent batches or reinterpret legacy combined evidence."""
+    for name in ("state.json", "cscc-wrapper-state.json", "cscc-formal-config.json"):
+        path = output / name
+        if not path.is_file():
+            continue
+        record = read_json(path)
+        recorded = record.get(
+            "experiment_selection", record.get("experiment", {}).get("selection", "all")
+        )
+        if recorded != selection:
+            raise ExperimentError(
+                f"{name} belongs to {recorded}, not {selection}; use a separate output directory"
+            )
+    path = output / "run-ledger.json"
+    if path.is_file() and selection != "all":
+        for row in read_json(path):
+            if row.get("experiment") != selection or row.get("reused_without_gpu_rerun"):
+                raise ExperimentError("foreign/reused ledger rows; use a separate output directory")
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -3393,6 +3677,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model-path", default=None, help="Smoke-only checkpoint path visible at the same location in head and workers")
     parser.add_argument("--ray-address", default="auto")
     parser.add_argument("--ray-namespace", default="sllm")
+    parser.add_argument(
+        "--experiment", dest="experiment_selection", choices=["all", "f1", "f2"],
+        default="all",
+        help="Select an independent F1 or F2 batch; each measures all four treatments, without cross-batch reuse.",
+    )
     parser.add_argument(
         "--repeats",
         type=positive_int,
@@ -3411,14 +3700,15 @@ def parse_args() -> argparse.Namespace:
         "--single-pass",
         action="store_true",
         help=(
-            "Run each unique formal configuration once, skip the duplicate "
-            "pilot, and reuse the identical F1 Original/Full rows in F2."
+            "Within each repetition, run the six unique formal cells, skip "
+            "the separate pilot, and reuse the identical F1 Original/Full "
+            "rows in F2."
         ),
     )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    if args.single_pass and args.repeats != 1:
-        parser.error("--single-pass requires --repeats 1")
+    if args.experiment_selection != "all" and args.phase == "pilot":
+        parser.error("independent batches skip the separate pilot; use --phase formal")
     if args.model_path and args.phase != "smoke":
         parser.error("--model-path is smoke-only; for formal runs use a separate config and output directory")
     if args.force_smoke and args.phase != "smoke":
@@ -3439,10 +3729,24 @@ def main() -> int:
     # The checked-in value is only a schema placeholder. Every invocation
     # must explicitly choose the formal repeat count.
     spec["experiment"]["formal_repeats"] = int(args.repeats)
+    selection = args.experiment_selection
+    spec["experiment"]["selection"] = selection
     if args.model_path:
         spec["model"]["path"] = args.model_path
     validate_spec(spec)
+    if args.phase in {"all", "formal", "pilot"} and not args.dry_run:
+        from sllm.spot.model_context import formal_model_context_readiness
+
+        readiness = formal_model_context_readiness()
+        if not readiness["formal_ready"]:
+            print("FORMAL_RUNTIME_BLOCKED=" + json.dumps(readiness), flush=True)
+            return 2
     output = Path(args.output_dir).resolve()
+    try:
+        validate_batch_scope(output, selection)
+    except ExperimentError as exc:
+        print(f"[k8s-moe-f1-f2] blocked: {exc}", file=sys.stderr)
+        return 2
     output.mkdir(parents=True, exist_ok=True)
     endpoint = args.endpoint or str(spec["cluster"]["endpoint"])
     if args.phase == "smoke":
@@ -3468,9 +3772,11 @@ def main() -> int:
         )
         return 2
     state["requested_formal_repeats"] = int(args.repeats)
+    state["experiment_selection"] = selection
     state["single_pass"] = bool(args.single_pass)
+    state["cross_experiment_reuse"] = selection == "all" and bool(args.single_pass)
     state["unique_formal_gpu_runs_expected"] = (
-        (6 if args.single_pass else 8) * int(args.repeats)
+        (4 if selection != "all" else (6 if args.single_pass else 8)) * int(args.repeats)
     )
     hardware: dict[str, Any] | None = None
     profiles: list[dict[str, Any]] = []
@@ -3589,14 +3895,15 @@ def main() -> int:
             render_report(spec, output, hardware, profiles, None, ledger, state["status"])
             return 0
 
-        if args.single_pass:
+        if args.single_pass or selection != "all":
             pilot_gate = {
                 "passed": True,
                 "skipped": True,
                 "decision_divergence_observed": None,
                 "reason": (
-                    "The user requested one execution per configuration; "
-                    "the formal Original and Full rows provide the same paired evidence."
+                    "Selected formal runs provide their own Original and Full "
+                    "controls; no separate pilot is needed. Independent batches "
+                    "never reuse controls from another experiment."
                 ),
             }
         else:
@@ -3645,7 +3952,7 @@ def main() -> int:
             1, int(spec["experiment"]["formal_repeats"]) + 1
         ):
             ordered_cells = formal_run_order(
-                seed, repeat, bool(args.single_pass)
+                seed, repeat, bool(args.single_pass), selection
             )
             for experiment, treatment in ordered_cells:
                 key = (experiment, treatment, repeat)
@@ -3665,7 +3972,7 @@ def main() -> int:
                     spec, output, hardware, profiles, pilot_gate, ledger,
                     "formal_running",
                 )
-            if args.single_pass:
+            if args.single_pass and selection == "all":
                 if reuse_f1_rows_for_f2(ledger, repeat):
                     write_json(ledger_path, ledger)
                 completed = {
@@ -3680,10 +3987,14 @@ def main() -> int:
         state["status"] = "passed"
         state["contribution"] = contribution_result(
             ledger, int(spec["experiment"]["formal_repeats"])
-        )
+        ) if selection != "f2" else {
+            "status": "not_requested", "reason": "F1 is outside this batch.",
+        }
         state["f2_latency_ablation"] = f2_latency_ablation_result(
             ledger, int(spec["experiment"]["formal_repeats"])
-        )
+        ) if selection != "f1" else {
+            "status": "not_requested", "reason": "F2 is outside this batch.",
+        }
         write_json(state_path, state)
         render_report(
             spec, output, hardware, profiles, pilot_gate, ledger,

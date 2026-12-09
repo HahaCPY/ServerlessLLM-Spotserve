@@ -1,0 +1,29 @@
+diff --git a/vllm/v1/engine/utils.py b/vllm/v1/engine/utils.py
+--- a/vllm/v1/engine/utils.py
++++ b/vllm/v1/engine/utils.py
+@@ -3,6 +3,7 @@
+ 
+ import contextlib
+ import os
++import uuid
+ import weakref
+ from collections.abc import Callable, Iterator
+ from dataclasses import dataclass
+@@ -543,7 +544,7 @@ class CoreEngineActorManager:
+                     bundles = device_bundle * world_size + [{"CPU": 1.0}]
+ 
+                 pg = ray.util.placement_group(
+-                    name=f"dp_rank_{len(placement_groups)}",
++                    name=f"dp_rank_{len(placement_groups)}_{uuid.uuid4().hex}",
+                     strategy=placement_strategy,
+                     bundles=bundles,
+                 )
+@@ -661,7 +662,7 @@ class CoreEngineActorManager:
+                     bundles = [{device_str: 1.0}] * world_size + [{"CPU": 1.0}]
+ 
+                 pg = ray.util.placement_group(
+-                    name=f"dp_rank_{rank}",
++                    name=f"dp_rank_{rank}_{uuid.uuid4().hex}",
+                     strategy="STRICT_PACK",
+                     bundles=bundles,
+                 )

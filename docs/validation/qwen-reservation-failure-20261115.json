@@ -1,0 +1,87 @@
+{
+  "date": "2026-11-15",
+  "scope": "original_returned_failure_source_audit_and_local_diagnostic_tests_not_live_CSCC_cluster_evidence",
+  "job_id": "qwen-fixed-logits-4gpu-20261115-153539-16276",
+  "namespace": "qwen-logits-34b9bdd1bd434d709811cfa83c53fc4d",
+  "session_from_saved_traceback": "session_2026-11-14_23-19-08_964188_1",
+  "started_at_UTC": "2026-11-15T07:35:45.290364+00:00",
+  "completed_at_UTC": "2026-11-15T07:45:50.318993+00:00",
+  "original_runner_sha256": "b8d1c93c19e304d8d937ff395a96cd428f9445ed90474b40196216527d6541d0",
+  "original_runner_hash_verified_against_preserved_r1_archive": true,
+  "confirmed": {
+    "reservation_is_placement_group_not_actor": true,
+    "bundles": [{"CPU": 1, "GPU": 1}, {"CPU": 1, "GPU": 1}, {"CPU": 1, "GPU": 1}, {"CPU": 1, "GPU": 1}],
+    "strategy": "STRICT_SPREAD",
+    "requires_distinct_Ray_nodes_not_distinct_physical_hosts": true,
+    "failure_call": "ray.get(reservation.ready(), timeout=600)",
+    "failure_exception": "ray.exceptions.GetTimeoutError",
+    "probe_tasks_reached": false,
+    "keeper_or_frontend_actor_creation_reached": false,
+    "node_affinity_reached": false,
+    "engine_startup_reached": false,
+    "logits_comparison_reached": false,
+    "cleanup_errors_reported": [],
+    "original_cleanup_removal_ACK_recorded": false
+  },
+  "not_proven": [
+    "Kubernetes_Pod_Pending_or_FailedScheduling",
+    "worker_Ray_registration_failure_or_delay",
+    "actual_per_node_CPU_GPU_capacity_or_contention_at_failure",
+    "GCS_placement_scheduler_or_ready_ObjectRef_notification_problem",
+    "original_PG_removal_acknowledged_before_driver_exit"
+  ],
+  "inapplicable_to_this_traceback": [
+    "application_actor_scheduling_pending_as_the_failure_call",
+    "application_actor_constructor_hang",
+    "Qwen_weight_loading_or_expert_parallel_numerical_failure"
+  ],
+  "local_existing_logs": {
+    "latest_CSCC_monitor_or_Kubernetes_logs_available": false,
+    "found_monitor_log": "spotserve-ray-logs-sllm-head/monitor.log",
+    "found_monitor_Ray_version": "2.48.0",
+    "found_monitor_date": "2026-07-01",
+    "excluded_as_unrelated": true
+  },
+  "supported_observability_changes_local_only": {
+    "file": "deploy/cscc-ray/run_qwen_fixed_history_logits.py",
+    "split_phases": ["waiting_for_worker_registration", "waiting_for_placement_group_ready"],
+    "shared_existing_deadline_s": 600,
+    "ready_ref_calls": 1,
+    "reservation_created_before_registration_wait_to_preserve_autoscaler_demand": true,
+    "records": ["ray.nodes", "cluster_resources", "available_resources", "per_node_total_CPU_GPU", "placement_group_table", "cached_pending_resource_demands", "phase_elapsed_times", "pre_cleanup_failure_snapshot", "owned_PG_removal_ACK"],
+    "unavailable_observations_explicit_not_reported_as_zero_demand": true,
+    "serving_pipeline_changed": false,
+    "image_changed": false,
+    "uploaded_original_archive_overwritten": false
+  },
+  "read_only_collector": {
+    "file": "scripts/inspect_cscc_reservation_readonly.py",
+    "sha256": "82b1990f591d384d90826f4978750db7c15378aec17015bb0416585ee0f8b00f",
+    "no_ray_import_or_ray_init": true,
+    "HTTP_methods": ["GET"],
+    "no_retries": true,
+    "TLS_verification_required": true,
+    "existing_session_confirmation_required_before_Ray_queries": true,
+    "stop_on_session_or_head_mismatch": true,
+    "redacts_Authorization_and_CSCC_tokens": true,
+    "Kubernetes_optional_existing_kubectl_only": true,
+    "Kubernetes_namespace": "proj-p26000110-ps2026004",
+    "Kubernetes_verbs": ["get"],
+    "post_failure_state_not_historical_proof": true,
+    "executed_against_CSCC_by_assistant": false
+  },
+  "local_CPU_tests": {
+    "modules": ["test_qwen_numerics_preflight", "test_qwen_fixed_history_runner", "test_cscc_reservation_readonly", "test_native_context_canary"],
+    "tests_run": 76,
+    "passed": 75,
+    "skipped": 1,
+    "failures": 0,
+    "reservation_runner_and_reader_tests_passed": 36,
+    "GPU_work_executed": false
+  },
+  "smallest_next_experiment": "user_runs_one_existing_session_guarded_read_only_evidence_collection_no_job_submission_no_resource_demand",
+  "administrator_needed_now": "not_yet_established; needed_if_historical_Pod_events_or_host_logs_are_inaccessible_or_expired",
+  "underlying_root_cause_proven": false,
+  "GPU_job_resubmitted": false,
+  "formal_ready": false
+}

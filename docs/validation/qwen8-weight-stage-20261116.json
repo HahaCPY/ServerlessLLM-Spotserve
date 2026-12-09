@@ -1,0 +1,75 @@
+{
+  "date_taipei": "2026-11-16",
+  "scope": "plan_bound_multi_source_weight_buffer_staging_CPU_validation_not_native_GPU_or_serving_resize",
+  "status": "local_transport_buffer_implementation_complete_distributed_control_not_connected",
+  "files": [
+    "sllm/vllm_qwen8_weight_stage.py",
+    "tests/spotserve_test/test_qwen8_weight_stage.py"
+  ],
+  "supported_implementation": {
+    "source": "pinned_actual_tensor_views_from_affected_instance",
+    "candidate_buffers": "retained_dense_local_repacked_experts_peer_dense_and_peer_experts",
+    "transport": "per_source_NIXL_UCX_READ_independent_of_old_EP_process_group",
+    "native_path_requires_initialized_Ray_worker": true,
+    "native_GPU_UUID_and_Ray_node_checked": true,
+    "CPU_path_requires_explicit_injected_test_transport": true,
+    "source_publications_own_strong_tensor_references": true,
+    "expert_map_dtype_and_partition": "matches_pinned_vLLM_0_11_2_linear_EP2_EP3_EP4_for_60_experts_in_CPU_oracle",
+    "actual_map_and_weight_allocations_charged_against_planned_stage_budget": true,
+    "all_source_manifests_checked_before_any_READ": true,
+    "receiver_verifies_complete_weight_receipts": true,
+    "source_deregistration_requires_all_expected_peer_weight_receipts": true,
+    "transfer_unknown_keeps_handles_registrations_and_buffers": true,
+    "completed_but_corrupt_transfer_allows_explicit_candidate_discard_only": true,
+    "cleanup_failure_cannot_report_staged": true,
+    "bounded_local_duration_no_foreign_monotonic_deadline": true,
+    "caller_must_charge_publication_prepare_and_RPC_time_to_remaining_notice_budget": true,
+    "caller_must_rediscover_topology_and_revalidate_each_distributed_phase": true,
+    "active_model_rebound": false,
+    "source_pins_released": false,
+    "checkpoint_loader_called": false
+  },
+  "validation": {
+    "new_suite": {"run": 17, "passed": 17, "failed": 0, "skipped": 0},
+    "combined_core_suite": {
+      "run": 97, "passed": 97, "failed": 0, "skipped": 0,
+      "includes_new_suite": true,
+      "includes_pinned_source_patch_and_expert_map_oracle": true
+    },
+    "related_unit_regressions": {"run": 113, "passed": 108, "failed": 0, "skipped": 5},
+    "actual_CPU_BF16_tensor_bytes_copied_and_hashed": true,
+    "transport_test_double": "in_process_READ_into_owned_CPU_fixture_tensor_pointers_no_network",
+    "CUDA_NIXL_UCX_executed": false,
+    "cross_host_verified": false,
+    "AST_whitespace_and_git_diff_check": "passed",
+    "ruff": "not_run_no_local_binary"
+  },
+  "native_integration_findings": {
+    "old_RetainedEPWeightStager": "limited_to_old_four_rank_group_and_three_survivors_nonrouted_weights_retain_only",
+    "pinned_native_core_reinitialize_distributed": "calls_shutdown_before_worker_reinitialization_not_a_safe_drop_in_for_held_source_KV",
+    "pinned_native_worker_reconfigure_moe": "requires_EPLB_state_while_current_retained_Qwen_protocol_excludes_EPLB",
+    "existing_native_reinitialize_not_called_or_modified": true
+  },
+  "unchanged_sha256": {
+    "deploy/cscc-ray/run_formal_f1_f2.py": "c24a02735f4a46115e406db86244592ec81c89c6944c4cbb72c45d1eb52e51c4",
+    "scripts/run_k8s_moe_f1_f2.py": "5ddf39494d8e798bc3a8a4e1586eefa3440863af06ea525af4d60857623433a2",
+    "benchmarks/spotserve/formal/k8s_qwen15_moe_a27b_8gpu.json": "d3ad241ebe3084a22ebe6df4567f013d957aadbc7f9230f76dec2fdb5e580cb2",
+    "benchmarks/spotserve/formal/k8s_qwen15_moe_a27b_8gpu_trace_plan.json": "cdcc1c919a057aaa79ef85a0855959c2ed0cf07c3aa42e064b6ab5724395eb11"
+  },
+  "next_dependencies": [
+    "actor_local_native_endpoints_and_source_quiescence_bound_to_actual_worker_owners",
+    "fresh_distributed_topology_and_owned_resource_validation_between_phases",
+    "candidate_model_bindings_and_native_EP_DP_frontend_group_activation",
+    "KV_handoff_request_result_ownership_and_acknowledged_source_retirement",
+    "actual_Qwen_logits_and_continuation_GPU_evidence_before_F1_F2"
+  ],
+  "CSCC_contacted": false,
+  "Ray_job_submitted": false,
+  "GPU_demand_added": false,
+  "Qwen_loaded": false,
+  "image_changed": false,
+  "original_eight_GPU_version_changed": false,
+  "native_weight_transition_verified": false,
+  "KV_handoff_verified": false,
+  "formal_ready": false
+}

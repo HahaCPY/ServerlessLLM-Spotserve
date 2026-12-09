@@ -1,0 +1,70 @@
+{
+  "date": "2026-11-15",
+  "status": "CPU_preparation_passed_waiting_for_user_Qwen_metadata_job",
+  "active_formal_model": "Qwen1.5-MoE-A2.7B-Chat",
+  "model_dir_expected_on_CSCC": "/home/ps2026004/models/Qwen1.5-MoE-A2.7B-Chat",
+  "Granite_available_on_CSCC": false,
+  "Granite_cross_shape_failure_resolved": false,
+  "saved_Granite_indexing_audit": {
+    "attempt_2_frozen_output_count": 87,
+    "attempt_3_frozen_output_count": 86,
+    "first_difference_zero_based_both": 87,
+    "reference_token": 456,
+    "target_token": 498,
+    "attempt_3_first_resumed_token_matches": true,
+    "new_GPU_attempt_performed": false
+  },
+  "metadata_job": {
+    "scope": "read_only_config_index_safetensors_headers_not_tensor_content_or_inference",
+    "ray_init_called": false,
+    "GPU_requests_added": false,
+    "full_tensor_payload_read": false,
+    "tensor_contents_verified": false,
+    "default_timeout_s": 90,
+    "maximum_total_header_bytes": 67108864,
+    "automatic_retry": false,
+    "result_status": "metadata_preflight_only"
+  },
+  "raw_logits_helper": {
+    "scope": "same_token_prefix_recompute_not_identical_historical_KV",
+    "native_logprobs_mode_required": "raw_logits",
+    "full_vocabulary_required": true,
+    "output_tokens_per_request": 1,
+    "prefix_cache_remote_KV_and_speculation_rejected": true,
+    "tolerance_pass_added": false,
+    "GPU_runner_packaged": false
+  },
+  "profile_policy": {
+    "supported_cause": "existing_wrapper_profile_stage_could_reuse_matching_cache_from_a_previous_submission",
+    "default": "measure_this_job",
+    "fresh_output_directory_required": true,
+    "collection_id": "new_per_wrapper_invocation_fixed_across_its_driver_phases",
+    "profile_hash_and_artifact_include_collection_id": true,
+    "same_job_later_phases_reuse_measured_profiles": true,
+    "separate_F1_F2_jobs_have_separate_profiles": true,
+    "explicit_resume_policy": "matching_cache",
+    "profile_or_formal_benchmark_actually_executed": false,
+    "cold_start_or_TCP_proxy_relabelled_as_resident_transfer": false
+  },
+  "validation": {
+    "pytest_passed": 115,
+    "pytest_seconds": 2.75,
+    "new_metadata_logit_package_tests": 20,
+    "F1_wrapper_schema_dry_run": "passed",
+    "F2_wrapper_schema_dry_run": "passed",
+    "independent_profile_collection_IDs": true,
+    "Ray_cluster_started": false,
+    "GPU_work_executed": false
+  },
+  "handoff": {
+    "archive": "/work/containers/s112060021/qwen-numerics-preflight-20261115-r1.tar.gz",
+    "sha256": "543cba7e618ea3a54d0fe33a152c95591a80f6828e8266c069e46f5abd24d5a8",
+    "files": ["inspect_qwen_numerics_model.py", "fixed_history_logits.py", "payload-manifest.json"],
+    "extracted_hash_syntax_and_stdlib_help": "passed",
+    "image_build_required": false,
+    "source_changes_synchronized_to_CSCC": false
+  },
+  "production_weight_KV_or_router_logic_changed": false,
+  "GPU_job_submitted": false,
+  "formal_ready": false
+}

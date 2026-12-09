@@ -1,0 +1,19 @@
+--- a/scripts/run_k8s_moe_f1_f2.py
++++ b/scripts/run_k8s_moe_f1_f2.py
+@@ -1489,14 +1489,14 @@
+             )
+             if len(summaries) != repeats * 2:
+                 raise ExperimentError(f"{label}: incomplete profile repeats")
+             short_summaries = [
+-                row for row in summaries if "-short-r" in str(row.get("name", ""))
++                row for row in summaries if "-short-r" in str(row.get("run_name", ""))
+             ]
+             full_summaries = [
+-                row for row in summaries if "-full-r" in str(row.get("name", ""))
++                row for row in summaries if "-full-r" in str(row.get("run_name", ""))
+             ]
+             if len(short_summaries) != repeats or len(full_summaries) != repeats:
+                 raise ExperimentError(f"{label}: profile length pairing is incomplete")
+             for summary in full_summaries:
+                 if float(summary.get("success_rate", 0.0)) != 1.0:
+                     raise ExperimentError(f"{label}: profile request failed")

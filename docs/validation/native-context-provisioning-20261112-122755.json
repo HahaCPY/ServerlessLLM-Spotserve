@@ -1,0 +1,33 @@
+{
+  "evidence_source": "user_supplied_job_status_and_logs",
+  "attachment_sha256": "35e1d8544c5aca45bd24befadc75b10abd06a9c0fa567671527fc6e715dc0e71",
+  "submission_id": "native-context-4gpu-20261112-122755-32156",
+  "ray_job_status": "FAILED",
+  "driver_exit_code": 2,
+  "diagnostic_status": "blocked",
+  "persistent_state": "/home/ps2026004/ServerlessLLM-Spotserve/results/native-context-4gpu-20261112-122755-32156/native-context-state.json",
+  "persistent_state_received": false,
+  "driver_gcs_address_from_logs": "10.245.2.247:6379",
+  "stage": "waiting_for_four_workers",
+  "placement_group_id_from_logs": "2ae355ee202a66f397e97f0b1e4f02000000",
+  "requested_bundles": [{"CPU": 1, "GPU": 1}, {"CPU": 1, "GPU": 1}, {"CPU": 1, "GPU": 1}, {"CPU": 1, "GPU": 1}],
+  "strategy": "STRICT_SPREAD",
+  "observed_ray_cluster_gpu_values": [0.0],
+  "configured_gpu_wait_timeout_s": 600,
+  "autoscaler_message": "No available node types can fulfill placement group requests",
+  "native_frontend_or_engine_started": false,
+  "confirmed_finding": "The attempt did not reach GPU worker inspection or native EngineCore startup. The visible failure is unsatisfied provisioning/resource demand, not an observed source-pause or generation failure.",
+  "not_established": [
+    "effective_session_gpu_limit_or_reuse_of_the_previous_one_gpu_session",
+    "autoscaler_worker_type_CPU_GPU_resources_and_max_workers",
+    "whether_Kubernetes_worker_pods_were_created_and_their_pending_reasons",
+    "platform_wide_physical_GPU_availability",
+    "persistent_state_CPU_validation_and_cleanup_fields"
+  ],
+  "code_or_image_changed_in_response": false,
+  "same_gpu_experiment_resubmitted_here": false,
+  "engine_pause_resume_verified": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false,
+  "next_minimal_diagnostic": "Read the existing session row's effective GPUs/status/queue in the CSCC dashboard before ending or recreating it; compare with the requested four workers. If the old session no longer exists, preserve/read the persistent state without provisioning another session to inspect the old one."
+}

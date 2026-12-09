@@ -1,0 +1,74 @@
+--- a/deploy/cscc-ray/run_ep4_startup_probe.py
++++ b/deploy/cscc-ray/run_ep4_startup_probe.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""One bounded EP4 engine startup, no requests, profile reruns, or formal writes."""
++"""One bounded EP4 startup; optional short inference, never a formal benchmark."""
+ 
+ from __future__ import annotations
+ 
+@@ -162,6 +162,10 @@
+         if self.backend is not None:
+             await self.backend.shutdown()
+ 
++    async def short_inference(self):
++        from sllm.backends.ep4_short_inference import run_short_inference
++        return await run_short_inference(self.backend, self.output, self.namespace)
++
+ 
+ class Reservation:
+     def inspect(self, model, expected_hashes):
+@@ -231,6 +235,8 @@
+     parser.add_argument("--output-dir", type=Path, required=True)
+     parser.add_argument("--gpu-wait-timeout-s", type=float, default=3600)
+     parser.add_argument("--stack-interval-s", type=float, default=120)
++    parser.add_argument("--short-inference", action="store_true",
++                        help="After startup, run one warmup and four short requests; not a benchmark")
+     parser.add_argument("--dry-run", action="store_true")
+     args = parser.parse_args()
+     if args.gpu_wait_timeout_s <= 0 or args.stack_interval_s < 30:
+@@ -252,6 +258,10 @@
+         "source_backend_config": original,
+     }
+     state_path = output / "probe-state.json"
++    if args.short_inference:
++        from sllm.backends.ep4_short_inference import protocol
++        state.update(scope="direct_backend_ep4_short_inference_not_http_or_formal",
++                     short_inference_protocol=protocol())
+     write(state_path, state)
+     if args.dry_run:
+         state["status"] = "dry_run_passed_no_ray"
+@@ -298,6 +308,9 @@
+                 "sllm/backends/startup_probe_trace.py", "sllm/backends/vllm_startup_probe.py",
+             )
+         }
++        if args.short_inference:
++            relative = "sllm/backends/ep4_short_inference.py"
++            expected_hashes[relative] = hashlib.sha256((REPO / relative).read_bytes()).hexdigest()
+         actor_class = ray.remote(num_cpus=1, num_gpus=1, max_restarts=0)(Reservation)
+         for index in range(4):
+             reservations.append(actor_class.options(
+@@ -357,9 +370,23 @@
+                 state.update(status="engine_initialized", result=ray.get(ref))
+                 code = 0
+                 break
++        if args.short_inference:
++            from sllm.backends.ep4_short_inference import INFERENCE_TIMEOUT_S
++            code = 2
++            state.update(status="running", phase="short_inference")
++            write(state_path, state)
++            result = ray.get(engine.short_inference.remote(), timeout=INFERENCE_TIMEOUT_S)
++            state.update(status="short_inference_passed", phase="complete",
++                         requests_sent=result["requests_sent"],
++                         result={"engine_initialized": True, "short_inference": result})
++            code = 0
+     except BaseException as exc:
+         state.update(status="blocked", error=repr(exc))
+     finally:
++        if args.short_inference and (output / "short-inference-results.json").is_file():
++            inference = read(output / "short-inference-results.json")
++            state["requests_sent"] = len(inference.get("requests", []))
++            state["short_inference_status"] = inference.get("status")
+         state["latest_steps"] = latest_steps(output)
+         write(output / "pre-cleanup-state.json", state)
+         errors = []

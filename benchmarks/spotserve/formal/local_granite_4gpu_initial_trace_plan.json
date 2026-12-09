@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "description": "Initial single-host protocol proposal, not a completed GPU experiment. One active EP1 source receives a controlled logical worker-loss notice; a separate healthy EP1 and two spare GPUs remain for rerouting or recovery target preparation. Calibration must verify that measured requests are interrupted before this trace is frozen for treatment runs.",
+  "units": {"capacity": "gpu", "time": "second"},
+  "maximum_gpus": 4,
+  "initial_available_gpus": 4,
+  "initially_unavailable_targets": [],
+  "events": [
+    {"name": "reclaim-active-ep1-source-notice", "event": "preempt", "gpu_count": 1, "targets": ["pool-slot-0"], "time_s": 180.0, "grace_period_s": 30.0},
+    {"name": "restore-reclaimed-worker", "event": "add", "gpu_count": 1, "targets": ["pool-slot-0"], "time_s": 300.0, "node_info": {"free_gpu": 1, "total_gpu": 1, "state": "ready"}}
+  ],
+  "constraints": {
+    "target_generated_tokens_at_preempt": 512,
+    "progress_min_tokens": 384,
+    "progress_max_tokens": 640,
+    "trace_end_s": 600.0,
+    "formal_burst_count": 16,
+    "background_burst_times_s": [20.0, 40.0, 60.0, 80.0, 100.0, 120.0, 200.0, 220.0, 240.0, 280.0, 320.0, 360.0, 400.0, 440.0, 480.0]
+  },
+  "expected_capacity_path": [4, 3, 4]
+}

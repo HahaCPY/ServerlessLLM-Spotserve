@@ -1,0 +1,27 @@
+diff --git a/vllm/v1/engine/coordinator.py b/vllm/v1/engine/coordinator.py
+--- a/vllm/v1/engine/coordinator.py
++++ b/vllm/v1/engine/coordinator.py
+@@ -119,6 +119,11 @@
+         self._spotserve_context_fence = CoordinatorContextFence()
+         self.engines = [EngineState() for _ in range(engine_count)]
+ 
++        # Only at construction, before any source transaction or I/O starts.
++        from sllm.vllm_coordinator_idle_tail import CoordinatorIdleTailFence
++
++        self._spotserve_context_fence = CoordinatorIdleTailFence()
++
+         self.stats_update_interval_ms = min_stats_update_interval_ms
+ 
+     @staticmethod
+@@ -244,1 +244,11 @@
++                    from sllm.vllm_coordinator_idle_tail import handle_idle_tail_probe
++
++                    if handle_idle_tail_probe(
++                        self, msgspec.msgpack.decode(buffer), current_wave,
++                        engines_running, last_step_counts,
++                    ):
++                        stats_changed = True
++                        last_publish_time = 0
++                        continue
++
+                     decoded = msgspec.msgpack.decode(buffer)

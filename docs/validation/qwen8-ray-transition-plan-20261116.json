@@ -1,0 +1,97 @@
+{
+  "date_taipei": "2026-11-16",
+  "scope": "eight_distinct_one_GPU_Ray_node_model_context_planning_CPU_only_not_native_resize_or_F1_F2",
+  "status": "planning_boundary_implemented_runtime_execution_not_connected",
+  "goal": "separate_eight_GPU_Qwen_F1_and_F2_with_profiles_measured_in_each_job",
+  "new_files": [
+    "sllm/spot/qwen8_transition_plan.py",
+    "tests/spotserve_test/test_qwen8_transition_plan.py"
+  ],
+  "original_eight_GPU_configuration": {
+    "initial_instances": 2,
+    "GPUs_per_initial_instance": 2,
+    "candidate_EP_sizes": [2, 3, 4],
+    "changed": false
+  },
+  "planning_contract": {
+    "source_EP_sizes": [2, 3, 4],
+    "target_EP_sizes": [2, 3, 4],
+    "maximum_existing_GPU_workers": 8,
+    "one_GPU_per_Ray_node_required": true,
+    "distinct_runtime_GPU_UUIDs_required": true,
+    "requested_topology": "topology_agnostic",
+    "physical_host_identity_may_remain_unknown": true,
+    "Ray_node_identity_does_not_establish_physical_host_identity": true,
+    "complete_declared_logical_model_manifest_required": true,
+    "pinned_native_source_content_and_allocation_inventory_required": true,
+    "attention_shared_experts_and_other_nonrouted_weights_included": true,
+    "unaffected_instance_resources_excluded": true,
+    "weight_sources_limited_to_affected_instance": true,
+    "local_retention_preferred": true,
+    "routed_buffers_conservatively_require_new_staging_allocations": true,
+    "observed_free_stage_budget_and_explicit_KV_transfer_overhead_required": true,
+    "topology_epoch_membership_and_source_allocations_revalidated_before_staging": true,
+    "checkpoint_fallback_allowed": false,
+    "source_release_authorized_by_planning": false
+  },
+  "validation": {
+    "core_unit_suite": {
+      "run": 80,
+      "passed": 80,
+      "failed": 0,
+      "skipped": 0,
+      "includes_new_eight_worker_planning_tests": 15,
+      "includes_preceding_receiver_tests": 21,
+      "includes_pinned_vLLM_source_patch_checks": true
+    },
+    "related_unit_regression_initial_restricted_network_run": {
+      "run": 117,
+      "passed": 109,
+      "failed": 1,
+      "skipped": 7,
+      "failure": "existing_CPU_Gloo_multiprocess_test_could_not_resolve_loopback_to_local_interface",
+      "independent_environment_probe": "socket.if_nameindex_raised_PermissionError_Operation_not_permitted"
+    },
+    "single_Gloo_test_with_local_network_permission": {
+      "run": 1,
+      "passed": 1,
+      "source_changes_for_retry": false,
+      "overlap_with_related_unit_regression": true,
+      "scope": "CPU_Gloo_only_not_GPU_NCCL_or_cross_host"
+    },
+    "split_and_profile_unit_run": {
+      "passed": 36,
+      "additional_module_import_error": "test_cscc_formal_wrapper_requires_pytest_absent_from_CPU_unittest_venv"
+    },
+    "formal_wrapper_in_existing_pytest_environment": {
+      "passed": 7,
+      "failed": 0,
+      "new_packages_installed": false
+    },
+    "AST_and_whitespace_for_six_implementation_and_test_files": "passed",
+    "git_diff_check": "passed",
+    "ruff": "not_run_no_local_binary"
+  },
+  "unchanged_sha256": {
+    "deploy/cscc-ray/run_formal_f1_f2.py": "c24a02735f4a46115e406db86244592ec81c89c6944c4cbb72c45d1eb52e51c4",
+    "scripts/run_k8s_moe_f1_f2.py": "5ddf39494d8e798bc3a8a4e1586eefa3440863af06ea525af4d60857623433a2",
+    "benchmarks/spotserve/formal/k8s_qwen15_moe_a27b_8gpu.json": "d3ad241ebe3084a22ebe6df4567f013d957aadbc7f9230f76dec2fdb5e580cb2",
+    "benchmarks/spotserve/formal/k8s_qwen15_moe_a27b_8gpu_trace_plan.json": "cdcc1c919a057aaa79ef85a0855959c2ed0cf07c3aa42e064b6ab5724395eb11"
+  },
+  "remaining_dependencies": [
+    "connect_dynamic_multi_source_Qwen_weight_plan_to_native_transport_and_candidate_groups",
+    "complete_request_result_ownership_target_KV_commit_and_receipt_bound_source_retirement",
+    "integrate_scoped_router_and_planner_transactions_without_mutating_unaffected_instances",
+    "actual_Qwen_fixed_history_logits_and_native_KV_continuation_GPU_evidence",
+    "per_job_measured_profiles_then_separate_F1_and_F2"
+  ],
+  "CSCC_contacted": false,
+  "Ray_job_submitted": false,
+  "GPU_demand_added": false,
+  "Qwen_model_loaded": false,
+  "image_built_or_changed": false,
+  "formal_serving_pipeline_changed": false,
+  "native_weight_transition_verified": false,
+  "native_KV_handoff_verified": false,
+  "formal_ready": false
+}

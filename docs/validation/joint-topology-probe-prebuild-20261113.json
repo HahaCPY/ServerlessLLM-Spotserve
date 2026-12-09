@@ -1,0 +1,130 @@
+{
+  "date_taipei": "2026-11-13",
+  "scope": "local_joined_rollback_orchestration_and_r12_prebuild_validation_not_gpu_serving_resize",
+  "diagnosis_before_implementation": {
+    "tests_run": 1,
+    "passed": 1,
+    "finding": "The exact immutable r11 frozen weight utility rejects candidate-Core control actions before allocating anything. Individually passing worker/Core/coordinator/frontend probes therefore cannot be composed remotely by a runner alone.",
+    "supported_change": "Add narrowly named control actions to the existing transaction/digest-bound frozen utility, compose acknowledgements under one owned source fence, and deploy the required resume/resize/coordinator guards together. Do not introduce generic frozen collective RPC or a serving commit."
+  },
+  "implementation": {
+    "Core_dispatch": "sllm/vllm_frozen_control_probe.py",
+    "Core_actions": ["control_prepare", "control_probe", "control_bind", "control_discard"],
+    "Core_constraints": [
+      "Same frozen source transaction/digest and explicit bounded endpoint descriptor.",
+      "An idle departing Core, owned candidate ledger and no descriptor replay.",
+      "No worker RPC, source resume, serving activation or old-group destruction in these actions."
+    ],
+    "orchestrator": "sllm.spot.joint_topology_probe.JointTopologyRollbackProbe",
+    "supported_joined_shape": "EP4->EP3 diagnostic only; EP2 full worker support is explicitly rejected",
+    "order": [
+      "Read all four frozen source snapshots.",
+      "Prepare and verify all four Core candidate-control lifecycle acknowledgements for one descriptor.",
+      "Verify idle-tail source/frontend ownership.",
+      "Run the existing worker weight staging, binding rollback and owned discard validator under the same transaction.",
+      "Bind/restore each Core control group and configuration, checking every rank's receipt.",
+      "Probe/restore coordinator membership through its ordered control channel, matching transaction/descriptor/source wave.",
+      "Probe/restore native frontend routing synchronously on its owning event loop.",
+      "Explicitly discard every candidate Core group, including standby acknowledgement; recheck all original source snapshots.",
+      "Return with admission closed and source frozen. Only the caller's later explicit same-source resume can reopen admission."
+    ],
+    "failure_policy": "One attempt, no blind retry or automatic cleanup/resume. Partial, forged, timed-out or cancelled outcomes set topology_reconciliation_required, which the legacy SourceContextFence resume API does not accept. The native candidate resume guard also rejects while resources remain owned. The canary owner shuts down its own engines on failure.",
+    "legacy_behavior_preservation": "The immutable r11 helper AST comparison excludes only the exact explicit idle-tail/control dispatch branches and explanatory docstrings. All old worker weight-action and other helper bodies remain equal. No generic frozen RPC is allowed."
+  },
+  "validation": {
+    "focused_new_tests": 20,
+    "focused_new_tests_passed": 20,
+    "focused_elapsed_seconds": 11.735,
+    "real_CPU_transport": "Four real CPU processes invoke the new narrow utility lifecycle using pinned vLLM Gloo construction and native Core/MAX-reduction methods. Original four-rank group functionality, config/step/snapshot restoration and candidate discard are checked.",
+    "joined_controller_scope": "The combined orchestration uses explicit CPU participant fixtures. Worker CUDA binding is not rerun locally; the existing independent transport/binding suites remain in the regression. No CPU fixture is labeled a native GPU integration pass.",
+    "fault_cases": [
+      "Partial prepare/probe/binding RPC outcomes.",
+      "Worker binding timeout and forged worker snapshot.",
+      "Forged Core descriptor, coordinator descriptor and discard digest.",
+      "Cancellation with a pending participant and a blocked new request.",
+      "Native prepare-resume attempts while candidate resources remain owned.",
+      "Invalid descriptor/payload/source digest and busy departing Core before allocation.",
+      "Unknown installed Python module or new patch metadata.",
+      "Incompatible optional patch detected on copies before installed writes."
+    ],
+    "initial_test_fixture_corrections": [
+      "An injected raw worker TimeoutError was correctly preserved; the assertion was broadened to accept that error type while retaining all no-resume/no-discard checks.",
+      "The pre-existing generic FakeFence omitted transaction_id, unlike the real SourceContextFence. Only the new runner's test subclass was corrected to implement the real interface."
+    ],
+    "final_combined_run": {
+      "tests_run": 331,
+      "passed": 328,
+      "skipped": 3,
+      "failures": 0,
+      "errors": 0,
+      "exit_code": 0,
+      "elapsed_seconds": 51.579,
+      "baseline_modules": "All 28 modules listed in core-coordinator-binding-20261113.json",
+      "additional_modules": ["test_joint_topology_probe", "test_joint_topology_probe_image", "test_native_joint_topology_probe"],
+      "skip_reasons": ["Two real HF CPU-forward tests need transformers", "One numerical replay needs an explicitly supplied CUDA tensor archive"],
+      "post_regression_changes": "Only two explanatory docstrings were updated before packaging; executable code is unchanged. Packaged Python AST, manifest, byte equality and extracted dry-run were then checked."
+    }
+  },
+  "image_preflight": {
+    "installer": "deploy/cscc-ray/joint_topology_probe_image.py",
+    "base_image": "192.168.110.1:30003/p26000110/spotserve-moe-ray@sha256:f27868bdd6852c92e611cb4c9cb95041748f764578ea069df5378d9b391565a4",
+    "suggested_tag": "2.58.0-vllm0.11.2-roce-r12-joint-probe",
+    "approved_predecessor": "Exact Python module hashes from immutable r11 archive, not an arbitrary installed version.",
+    "checked": [
+      "Exact r11 source fixture upgrade and idempotence.",
+      "All inherited patch reverse checks under fuzz=0.",
+      "No old worker method changes.",
+      "Read-only source inspection without installed-file changes.",
+      "Build-only apply guard; unchanged Ray/vLLM/Torch binary stack and original checks retained.",
+      "Unknown modules, symlinks, patch metadata and incompatible source rejected before writes."
+    ]
+  },
+  "canary": {
+    "runner": "deploy/cscc-ray/run_native_joint_topology_probe.py",
+    "GPU_workers_required_after_build": 4,
+    "checkpoint_kind": "synthetic_cpu_generated_qwen2_moe_12_experts",
+    "active_EP_size": 4,
+    "diagnostic_target_size": 3,
+    "output_tokens": 256,
+    "explicit_control_port": 29681,
+    "port_retry_or_fallback": false,
+    "checks_after_build": "Full new source support on head/workers/frontend, common transaction receipts, same-source exact 256-token continuation and owned-resource cleanup.",
+    "does_not_test": ["Candidate forward", "Permanent resize", "Departing GPU release", "KV tensor transfer", "Qwen1.5 full checkpoint", "F1/F2 performance"],
+    "native_GPU_execution_completed": false
+  },
+  "build_context": {
+    "path": "/work/containers/s112060021/cscc-joint-topology-r12-build-context-20261113-r1.tar.gz",
+    "sha256": "a7c810186e6706966e9b80e6774df89939264e95a89ab724d4a5ec6871d01a72",
+    "bytes": 68849,
+    "regular_files": 35,
+    "markdown_files": 0,
+    "root_Dockerfile": true,
+    "all_members_match_local_sources": true,
+    "packaged_Python_AST_checks_passed": true,
+    "extracted_manifest_description_passed": true,
+    "extracted_runner_dry_run_passed": true,
+    "dry_run_output_directory_created": false,
+    "exclusive_creation_and_overwrite_rejection_tested": true
+  },
+  "source_sha256": {
+    "sllm/spot/joint_topology_probe.py": "275988d8580f1b015d2af3fd391891ca8a2a35a47e9d399aebba3535e0a457e7",
+    "sllm/vllm_frozen_control_probe.py": "5ea2e342ffe5aff92805127b7b56c5c52969f2d1d58b445b4865fe3b7cd5f4a1",
+    "sllm/vllm_frozen_weight_stage.py": "4ac85271e0060393cc62bbb1a557a290dd034c93a389a1c376ed2d307aa1e350",
+    "sllm/vllm_candidate_control_group.py": "16a9ea957b0a6faaaefe5d6fb02e57466880ac3125e7ff1839dd6202747cc81c",
+    "deploy/cscc-ray/joint_topology_probe_image.py": "66bebb6acb03618cefd1164a38f91342beab2b87d79e4f7f448667c1212d9109",
+    "deploy/cscc-ray/run_native_joint_topology_probe.py": "4b39c0ff381312c37841784106483474c3629b8f6f10a1b90685afe04e874a62",
+    "deploy/cscc-ray/Dockerfile.joint-topology-probe": "0f145e7d626c1e740e7a97f77e3a3a6b2121ad80b36e2d53e8d09153e3b9bf59",
+    "scripts/package_joint_topology_probe_image.py": "77b74db796a4fb43da8bdc712f56897646b4a8a03fe1a1178bf6e477b1819061",
+    "tests/spotserve_test/test_joint_topology_probe.py": "1f664a2155c2089ca4c02f9552c7963c953a9417a7df3db0055276df1241e960",
+    "tests/spotserve_test/test_joint_topology_probe_image.py": "039763b0846501909e067dee583663f509bfab96436fc7e8ee023b6a4eed3b2b",
+    "tests/spotserve_test/test_native_joint_topology_probe.py": "38951f75786e147363e0f47f4c53c3be89fe9451c759da173abb22d0be0a74e7",
+    "tests/spotserve_test/test_idle_tail_topology.py": "a1ae1d2a9f6149534d6b944d5382ca9261fe6087c0a9196311d7036c6bda93e9"
+  },
+  "CSCC_contacted": false,
+  "GPU_jobs_submitted": 0,
+  "image_build_executed": false,
+  "next_user_action": "Build the new diagnostic image from the verified context. Do not submit F1/F2. Inspect the completed image before submitting one new four-GPU canary.",
+  "serving_resize_committed": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false
+}

@@ -21,6 +21,7 @@ import hashlib
 import inspect
 import json
 import logging
+import math
 import os
 import time
 import uuid
@@ -48,6 +49,7 @@ from sllm.spot.context_migration import (
     plan_low_cost_migration,
 )
 from sllm.spot.recovery_policy import RecoveryPolicy, normalize_policy
+from sllm.spot.resident_request_result import ResidentRequestError, call_with_resident_result
 from sllm.spot.reparallelization import (
     PREEMPTING,
     READY,
@@ -461,6 +463,13 @@ class RoundRobinRouter(SllmRouter):
     ):
         async with self.inflight_requests_lock:
             entry = self.inflight_requests.get(request_id)
+            if entry is not None and (
+                (entry.get("backend_task") is not None and not entry["backend_task"].done())
+                or (entry.get("resident_result_owner") is not None
+                    and (not entry["resident_result_owner"].outcome.done()
+                         or entry["resident_result_owner"].outcome.result()[0] != "source"))
+            ):
+                raise ResidentRequestError("request_id_already_has_live_backend_or_resident_owner")
             if entry is None:
                 entry = {
                     "request_id": request_id,
@@ -473,13 +482,90 @@ class RoundRobinRouter(SllmRouter):
                 }
                 self.inflight_requests[request_id] = entry
             else:
-                entry["instance"] = instance
-                entry["instance_id"] = instance.instance_id
+                entry = {**entry, "instance": instance, "instance_id": instance.instance_id}
+                entry.pop("resident_result_owner", None)
+                self.inflight_requests[request_id] = entry
+            entry["backend_task"] = None
+            entry["backend_completed"] = False
+            entry["resident_claim_signal"] = asyncio.Event()
         return entry
 
-    async def _untrack_inflight_request(self, request_id: str):
+    async def _claim_qwen_recovery_requests(
+        self, source, target, transaction_id: str, request_ids
+    ):
+        """Frontend ownership only; caller owns the prepared native transaction.
+
+        Do not call from generic retry/abort or advertise it as resize support.
+        The caller keeps the planner lock and source admission closed until
+        native commit/publication or a proven rollback resolves these requests.
+        """
+        from sllm.spot.qwen_request_batch import QwenRequestBatch
+
+        if (self.backend != "vllm" or not self._reparallelization_lock.locked()
+                or self.ready_inference_instances.get(source.instance_id) is not source
+                or source.ready is not False or not target.ready
+                or source.backend_instance is None or target.backend_instance is None
+                or source.backend_instance is target.backend_instance
+                or source.num_gpu != 2 or target.num_gpu != 4
+                or len(source.worker_node_ids()) != 2 or len(target.worker_node_ids()) != 4
+                or set(source.worker_node_ids()) & set(target.worker_node_ids())
+                or any(target.instance_id in pool for pool in (
+                    self.ready_inference_instances, self.starting_inference_instances,
+                    self.deleting_inference_instances, self.failed_inference_instances))):
+            raise ResidentRequestError("qwen_request_batch_prepared_unrouted_EP4_and_owned_EP2_required")
+        return await QwenRequestBatch.claim(self, source, target, transaction_id, request_ids)
+
+    async def _publish_qwen_recovery_target(
+        self, source, target, *, expected_ready, expected_epoch, transaction_id
+    ):
+        """Replace ONE prepared source, preserving healthy handles and config.
+
+        Only the receipt-verified Qwen controller calls this, under the planner
+        lock. Never rewrite global backend shape to EP4 while EP2 still serves.
+        """
+        owner = getattr(self, "_resident_route_owner", None)
+        if (not self._reparallelization_lock.locked() or owner is None
+                or owner.transaction_id != transaction_id or owner.batch.source is not source
+                or owner.batch.target is not target or not owner.commit_verified):
+            raise ResidentRequestError("qwen_route_verified_transaction_required")
+        scheduler = getattr(self, "model_loading_scheduler", None)
+        if getattr(scheduler, "_get_worker_nodes", None) is None:
+            raise ResidentRequestError("qwen_route_live_worker_readback_required")
+        workers = await self._call_backend_method(scheduler, "_get_worker_nodes")
+        required_nodes = set(target.worker_node_ids()) | {
+            node for key, handle in expected_ready.items() if key != source.instance_id
+            for node in handle.worker_node_ids()}
+        if any(node not in workers or workers[node].get("state", READY) != READY
+               for node in required_nodes):
+            raise ResidentRequestError("qwen_route_target_worker_not_ready")
+        async with self.instance_management_lock:
+            owner._scope()
+            current = self.ready_inference_instances
+            if (getattr(self, "_resident_route_epoch", 0) != expected_epoch
+                    or set(current) != set(expected_ready)
+                    or any(current[key] is not handle for key, handle in expected_ready.items())
+                    or current.get(source.instance_id) is not source or source.ready
+                    or source.state == InstanceState.DEAD
+                    or any(not handle.ready or handle.state not in (InstanceState.READY, InstanceState.BUSY)
+                           for key, handle in current.items() if key != source.instance_id)
+                    or not target.ready or target.state not in (InstanceState.READY, InstanceState.BUSY)
+                    or any(target.instance_id in pool for pool in (
+                        current, self.starting_inference_instances, self.deleting_inference_instances,
+                        self.failed_inference_instances))):
+                raise ResidentRequestError("qwen_route_source_target_or_epoch_changed")
+            updated = dict(current)
+            del updated[source.instance_id]
+            updated[target.instance_id] = target
+            self.deleting_inference_instances[source.instance_id] = source
+            self.ready_inference_instances = updated
+            self._resident_route_epoch = expected_epoch + 1
+        return dict(status="qwen_target_published", transaction_id=transaction_id,
+                    route_epoch=expected_epoch + 1, instance_ids=sorted(updated))
+
+    async def _untrack_inflight_request(self, request_id: str, *, expected_entry=None):
         async with self.inflight_requests_lock:
-            self.inflight_requests.pop(request_id, None)
+            if expected_entry is None or self.inflight_requests.get(request_id) is expected_entry:
+                self.inflight_requests.pop(request_id, None)
 
     async def _prepare_reparallelization_requests(
         self, deployment: VllmDeployment
@@ -515,6 +601,8 @@ class RoundRobinRouter(SllmRouter):
         }
         state_export_durations_ms: List[float] = []
         for entry in entries:
+            if entry.get("resident_result_owner") is not None:
+                raise NativeKVRecoveryError("resident_request_owned_by_explicit_transaction_no_legacy_abort")
             instance = entry.get("instance")
             if instance is None or instance.backend_instance is None:
                 summary["unsupported"] += 1
@@ -694,6 +782,11 @@ class RoundRobinRouter(SllmRouter):
                     "migration_requires_live_source", False
                 )
             ),
+            require_model_context_reuse=bool(
+                self.reparallelization_config.get(
+                    "require_model_context_reuse", False
+                )
+            ),
         )
         # Validate contradictory transaction settings before a spot event
         # drains or destroys a serving deployment.
@@ -741,11 +834,16 @@ class RoundRobinRouter(SllmRouter):
         raise TimeoutError(f"source_kv_lease_not_released_before_deadline:{len(active)}")
 
     async def _switch_vllm_deployment(
-        self, deployment: VllmDeployment, plan: ParallelPlan
+        self, deployment: VllmDeployment, plan: ParallelPlan,
+        *, expected_source=None, expected_route_epoch=None,
     ):
         """Atomically make the newly initialised actors serve traffic."""
         if deployment.plan != plan:
             raise ValueError("vLLM deployment plan mismatch during switch")
+        if ((expected_source is None) != (expected_route_epoch is None)
+                or (expected_route_epoch is not None
+                    and (type(expected_route_epoch) is not int or expected_route_epoch < 0))):
+            raise ValueError("resident_route_requires_source_and_epoch_together")
         scheduler = getattr(self, "model_loading_scheduler", None)
         snapshot = getattr(scheduler, "_get_worker_nodes", None)
         if snapshot is not None:
@@ -755,6 +853,15 @@ class RoundRobinRouter(SllmRouter):
                     if worker not in workers or workers[worker].get("state", READY) != READY:
                         raise RuntimeError(f"target_worker_no_longer_ready:{worker}")
         async with self.instance_management_lock:
+            if expected_source is not None:
+                current = self.ready_inference_instances
+                if (getattr(self, "_resident_route_epoch", 0) != expected_route_epoch
+                        or set(current) != set(expected_source)
+                        or any(current[key] is not handle or handle.state == InstanceState.DEAD
+                               for key, handle in expected_source.items())
+                        or any(not handle.ready or handle.state not in (InstanceState.READY, InstanceState.BUSY)
+                               for handle in deployment.instances.values())):
+                    raise RuntimeError("resident_route_source_or_epoch_changed_no_switch")
             # Source KV leases remain live after the routing switch. Keep the
             # old actors discoverable by worker ID until they are stopped, so
             # a deadline event can revoke them even after target activation.
@@ -779,10 +886,12 @@ class RoundRobinRouter(SllmRouter):
             self.vllm_deployment_adapter.resource_requirements = dict(
                 deployment.resource_requirements
             )
+            self._resident_route_epoch = getattr(self, "_resident_route_epoch", 0) + 1
         return {
             "status": "switched",
             "instance_ids": sorted(deployment.instances),
             "parallel_plan": plan.to_dict(),
+            "route_epoch": self._resident_route_epoch,
         }
 
     def _vllm_active_deployment(self) -> Optional[VllmDeployment]:
@@ -791,6 +900,19 @@ class RoundRobinRouter(SllmRouter):
         return self.vllm_deployment_adapter.snapshot(
             self.ready_inference_instances
         )
+
+    def _resident_source_plan_snapshot(self):
+        """Planner input from the live deployment, not a configured capability."""
+        if not self.reparallelization_config.get("require_model_context_reuse", False):
+            return None
+        if not self._ensure_vllm_reparallelization_adapter():
+            return None
+        deployment = self._vllm_active_deployment()
+        if (deployment is None or not deployment.instances
+                or any(handle.state != InstanceState.READY
+                       for handle in deployment.instances.values())):
+            return None
+        return deployment.plan.to_dict()
 
     async def update(
         self,
@@ -1397,6 +1519,7 @@ class RoundRobinRouter(SllmRouter):
             # expert-parallel shape for a MoE model.
             "backend_config": planner_backend_config,
             "runtime_metadata": runtime_metadata,
+            "current_parallel_plan": self._resident_source_plan_snapshot(),
         }
         measured_capability = planner_backend_config.get(
             "spotserve_backend_capability"
@@ -1407,6 +1530,28 @@ class RoundRobinRouter(SllmRouter):
             # it outside AsyncEngineArgs while allowing the planner to consume
             # the measured latency/load/migration components verbatim.
             model_config["backend_capability"] = dict(measured_capability)
+        qwen_policy = self.backend_config.get("spotserve_qwen_recovery")
+        if qwen_policy is not None and event == "preempt":
+            from sllm.spot.qwen_recovery_runtime import QwenRecoveryRuntime
+            if len(matches) != 1 or not hasattr(matches[0], "_qwen_notice_deadline"):
+                raise RuntimeError("qwen_recovery_requires_one_affected_instance_and_original_deadline")
+            runtime = QwenRecoveryRuntime(self, matches[0], qwen_policy,
+                spot_event_id, matches[0]._qwen_notice_deadline)
+            # Hold a strong reference even if the RPC times out: it owns native
+            # sessions, target decode tasks and unconfirmed reservations.
+            self._last_qwen_recovery = runtime
+            decision = await runtime.run(worker_nodes, planner_config, model_config, spot_event_id)
+            decision.update(spot_event_id=spot_event_id, planner_invocation_id=planner_invocation_id,
+                            planner_input_snapshot_hash=planner_input_snapshot_hash,
+                            planner_input_snapshot=planner_input_snapshot)
+            self._emit_metric(make_replanning_event(model=self.model_name, event=event,
+                node_id=node_id, instance_id=instance_id, decision=decision))
+            return decision
+        if qwen_policy is not None and any(hasattr(handle, "_qwen_parallel_plan")
+                                          for handle in self.ready_inference_instances.values()):
+            # A mixed EP2+EP4 pool must never enter the legacy global-shape
+            # recreate path. Subsequent transitions need their own adapter.
+            raise RuntimeError("qwen_mixed_instance_transition_not_supported_no_global_recreate")
         decision = plan_dynamic_reparallelization(
             model_name=self.model_name,
             worker_nodes=worker_nodes,
@@ -1434,6 +1579,14 @@ class RoundRobinRouter(SllmRouter):
             decision
         )
         decision.update(execution_model)
+        if decision.get("action") in {"unchanged", "transition_blocked"}:
+            decision["execution"] = {
+                "status": "unchanged" if decision["action"] == "unchanged" else "blocked",
+                **execution_model,
+                "reason": ("existing_source_plan_retained" if decision["action"] == "unchanged"
+                           else "resident_serving_transition_not_connected"),
+                "transition_feasibility": decision.get("transition_feasibility"),
+            }
         selected_plan = decision.get("parallel_plan")
         adapter_available = False
         if selected_plan is not None and self.backend == "vllm":
@@ -1537,6 +1690,13 @@ class RoundRobinRouter(SllmRouter):
                         self._vllm_active_deployment()
                     )
                     if elastic_ep_resize:
+                        if self.reparallelization_config.get(
+                            "require_model_context_reuse", False
+                        ):
+                            raise RuntimeError(
+                                "model_context_transport_not_connected:"
+                                "elastic_ep_requires_weight_and_kv_receipts"
+                            )
                         deployment = (
                             await self.vllm_deployment_adapter
                             .resize_workers_elastic_ep(
@@ -1763,6 +1923,7 @@ class RoundRobinRouter(SllmRouter):
             == right.effective_expert_parallel_size
             and left.replica_count == right.replica_count
             and left.num_gpus == right.num_gpus
+            and left.batch_size == right.batch_size
             and sorted(left.target_nodes) == sorted(right.target_nodes)
         )
 
@@ -2864,6 +3025,11 @@ class RoundRobinRouter(SllmRouter):
         trace_deadline_time_s: Optional[float] = None,
         grace_period_s: Optional[float] = None,
     ):
+        qwen_deadline = None
+        if self.backend_config.get("spotserve_qwen_recovery") is not None:
+            if deadline_time_s is None or not math.isfinite(float(deadline_time_s)):
+                raise RuntimeError("qwen_recovery_original_notice_deadline_required")
+            qwen_deadline = time.monotonic() + min(30, max(0, float(deadline_time_s) - time.time()))
         spot_event_id = f"preempt-{uuid.uuid4().hex}"
         matches = await self._matching_inference_instances(
             node_id=node_id, instance_id=instance_id
@@ -2879,6 +3045,8 @@ class RoundRobinRouter(SllmRouter):
             "grace_period_s": grace_period_s,
         }
         for instance in matches:
+            if qwen_deadline is not None:
+                instance._qwen_notice_deadline = qwen_deadline
             from_state = instance.state.value
             if deadline_time_s is not None:
                 instance.preemption_deadline_time_s = float(deadline_time_s)
@@ -2959,10 +3127,13 @@ class RoundRobinRouter(SllmRouter):
             spot_event_id=spot_event_id,
             event_state_marked_at_s=event_state_marked_at_s,
         )
-        context_migration = await self._plan_context_migration_after_spot_event(
-            event="preempt",
-            matches=matches,
-        )
+        if qwen_deadline is not None:
+            context_migration = {"status": "owned_by_native_Qwen_transaction_no_legacy_replay"}
+        else:
+            context_migration = await self._plan_context_migration_after_spot_event(
+                event="preempt",
+                matches=matches,
+            )
         return {
             "model": self.model_name,
             "event": "preempt",
@@ -3741,6 +3912,7 @@ class RoundRobinRouter(SllmRouter):
         state_restore_duration_ms = 0.0
         force_state_recovery = False
         force_retry_budget = 0
+        inflight = None
 
         async with self.request_count_lock:
             self.request_count += 1
@@ -3883,13 +4055,10 @@ class RoundRobinRouter(SllmRouter):
                             )
                         force_state_recovery = False
 
-                    result = await self._call_backend(
-                        instance,
-                        request_data,
-                        action,
-                        replay_tokens=replay_tokens,
-                        state_snapshot=state_snapshot,
-                    )
+                    result = await call_with_resident_result(self, inflight,
+                        lambda: self._call_backend(
+                            instance, request_data, action, replay_tokens=replay_tokens,
+                            state_snapshot=state_snapshot))
                     kv_restore = (
                         result.get("_spotserve_kv_restore", {})
                         if isinstance(result, dict)
@@ -4272,7 +4441,8 @@ class RoundRobinRouter(SllmRouter):
                     if instance is not None:
                         await self._release_instance_request(instance)
         finally:
-            await self._untrack_inflight_request(request_id)
+            if inflight is not None:
+                await self._untrack_inflight_request(request_id, expected_entry=inflight)
             async with self.request_count_lock:
                 self.request_count -= 1
 

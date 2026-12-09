@@ -20,6 +20,13 @@ set -e
 
 SCRIPT_DIR=$(cd "$(dirname "$0")"; pwd)
 PATCH_FILES=(
+    "$SCRIPT_DIR/runtime_qwen4_target.patch"
+    "$SCRIPT_DIR/runtime_qwen4_source.patch"
+    "$SCRIPT_DIR/runtime_frozen_weight_stage.patch"
+    "$SCRIPT_DIR/runtime_context_fence.patch"
+    "$SCRIPT_DIR/runtime_retained_ep_staging.patch"
+    "$SCRIPT_DIR/runtime_model_context_inventory.patch"
+    "$SCRIPT_DIR/runtime_ray_dp_unique_names.patch"
     "$SCRIPT_DIR/runtime_ray_dp_placement.patch"
     "$SCRIPT_DIR/runtime_elastic_ep.patch"
     "$SCRIPT_DIR/runtime_sparse_a2a.patch"

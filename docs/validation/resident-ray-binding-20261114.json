@@ -1,0 +1,104 @@
+{
+  "date": "2026-11-14",
+  "status": "CPU_backend_RPC_rank_and_serialized_binding_contracts_passed_native_unverified",
+  "diagnosis_before_changes": {
+    "inspection": "actual_VllmBackend_AST",
+    "resident_control_and_admission_RPC_methods_present": false,
+    "native_generate_calls": 1,
+    "data_parallel_rank_forwarded": false,
+    "supported_cause": "in_process_native_clients_could_not_be_used_as_actor_local_control_or_rank_bound_admission_endpoints"
+  },
+  "changes": [
+    "actor_local_pinned_vllm_0_11_2_session_with_actor_node_PID_engine_Core_native_GPU_manifest_and_transaction_binding",
+    "serializable_rank_proxies_no_native_engine_or_socket_serialization",
+    "restricted_control_actions_and_weight_receipt_RPC_no_generic_collective_forwarding",
+    "actual_actor_local_native_admission_fence_closed_before_source_freeze",
+    "owned_private_generate_context_forwards_selected_DP_rank_only",
+    "native_target_KV_receipt_bound_to_admitted_rank_and_descriptor",
+    "source_independently_queries_bound_target_commit_and_current_native_identity_before_shutdown",
+    "strict_native_child_exit_ACK_is_not_Ray_actor_or_scheduler_resource_release_ACK",
+    "unmutated_failed_bind_cleanup_reports_unconfirmed_cleanup_instead_of_silent_success",
+    "explicit_rank_type_and_range_guard_before_adapter_array_indexing"
+  ],
+  "cross_host_deadline_diagnosis": {
+    "actual_native_admission_expression": "time.monotonic() >= descriptor[deadline_monotonic_s]",
+    "source_now_s": 1000000.0,
+    "source_lease_s": 30.0,
+    "source_deadline_s": 1000030.0,
+    "target_clock_A_s": 100.0,
+    "target_A_apparent_remaining_s": 999930.0,
+    "target_clock_B_s": 2000000.0,
+    "target_B_apparent_remaining_s": -999970.0,
+    "supported_cause": "foreign_absolute_monotonic_clock_values_are_not_proven_comparable",
+    "correction": "capabilities_report_Linux_boot_and_time_namespace_domain_new_binder_requires_same_domain_as_controller_before_freeze",
+    "cross_host_lease_protocol_fixed": false,
+    "previous_CSCC_failure_attributed_to_this_issue": false
+  },
+  "fault_injection_and_corrections": [
+    {
+      "failure": "new_wire_test_reported_KV_received_before_target_admission",
+      "evidence": "actual_native_control_returns_not_admitted_until_request_exists_but_old_fixture_always_returned_held_receipt",
+      "correction": "fixture_emits_not_admitted_before_generate_and_cleans_up_owned_target_task",
+      "production_KV_checks_relaxed": false
+    },
+    {
+      "failure": "adapter_rank_2_produced_IndexError_before_proxy_guard",
+      "evidence": "target_control_indexed_core_engines_without_rank_validation_negative_values_could_select_valid_rank",
+      "correction": "reject_non_int_negative_bool_and_out_of_range_ranks_before_RPC",
+      "final_result": "all_rank_boundary_cases_passed"
+    },
+    {
+      "diagnostic_setup_issue": "manual_authorization_test_initially_stopped_before_release_boundary",
+      "evidence": "old_fixture_read_adapter_receipt_instead_of_RPC_payload_receipt",
+      "correction": "fixture_authorization_uses_payload_digest_like_the_native_control"
+    },
+    {
+      "failure": "client_supplied_commit_string_released_source_before_target_commit",
+      "evidence": "test_reached_release_without_any_commit_RPC_and_no_exception_was_raised",
+      "correction": "registered_target_actor_independent_commit_receipt_and_native_identity_readback_required_before_native_release",
+      "final_result": "forged_client_commit_rejected_source_process_double_remains_alive"
+    }
+  ],
+  "validation": {
+    "pytest": {
+      "command": "CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 PYTHONPATH=.:tests/spotserve_test /work/containers/s112060021/Qwen3/vllm/.venv/bin/python -m pytest tests/spotserve_test/test_resident_ray_binding.py tests/spotserve_test/test_resident_request_result.py tests/spotserve_test/test_router_state.py tests/spotserve_test/test_vllm_deployment_adapter.py tests/spotserve_test/test_reparallelization_executor.py tests/spotserve_test/test_spotserve_core_validation.py -q",
+      "passed": 123,
+      "new_binding_and_backend_cases": 18,
+      "seconds": 1.07,
+      "exit_code": 0,
+      "actual_backend_method_bodies_AST_compiled": true,
+      "actual_router_request_coroutine_used": true,
+      "serialized_RPC_values": "pickle_roundtrip_and_explicit_fake_actor_handle_registry",
+      "Ray_cluster_started": false,
+      "real_native_Core_or_CUDA_tensors_tested": false,
+      "real_process_or_actor_termination_tested": false,
+      "GPUs_hidden": true,
+      "local_Ray_import_version": "2.56.0",
+      "CSCC_Ray_2_58_0_runtime_verified": false,
+      "pinned_native_source_signature": "vLLM_0_11_2_AsyncLLM_generate_has_data_parallel_rank_keyword"
+    },
+    "unittest": {
+      "command": "PYTHONPATH=.:tests/spotserve_test /tmp/spotserve-context-test.hYMK2o/bin/python -m unittest test_resident_source_release test_resident_router_transaction test_resident_handoff_ack_boundary test_resident_handoff_adapter test_joining_handoff test_nixl_handoff test_model_context test_model_context_formal_gate test_resident_transition_planner -q",
+      "passed": 92,
+      "seconds": 0.498,
+      "exit_code": 0,
+      "CPU_only_with_local_socket_and_thread_wakeup_permission": true
+    },
+    "syntax": "passed_seven_changed_Python_files",
+    "git_diff_check": "passed",
+    "formal_ready": false
+  },
+  "remaining": [
+    "native_cross_host_lease_protocol_without_foreign_absolute_monotonic_comparison",
+    "actual_Ray_actor_retirement_and_scheduler_reservation_release_ACK",
+    "Qwen_peer_weight_transport_and_combined_CSCC_native_hooks",
+    "automatic_planner_invocation_and_multi_request_multi_instance_general_EP4_resize",
+    "prior_three_attempt_Granite_cross_shape_exact_token_mismatch_no_fourth_GPU_run_performed",
+    "real_Ray_2_58_0_native_KV_and_preemption_correctness_then_separate_F1_F2"
+  ],
+  "image_built": false,
+  "GPU_job_submitted": false,
+  "services_stopped": false,
+  "formal_ready": false,
+  "r13_build_handoff_deferred": true
+}

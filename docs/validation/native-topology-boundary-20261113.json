@@ -1,0 +1,28 @@
+{
+  "scope": "CPU_diagnosis_using_pinned_vllm_0_11_2_methods_not_a_serving_resize_implementation",
+  "trigger": "User-returned r11 tiny native binding/rollback pass establishes worker binding safety, but explicitly does not activate candidate serving groups.",
+  "tests": "tests/spotserve_test/test_native_topology_boundary.py",
+  "tests_run": 5,
+  "tests_passed": 5,
+  "tests_skipped": 0,
+  "elapsed_seconds": 0.038,
+  "fixture_correction": "Initial diagnostic fixture lacked KEEP_CURRENT_RANK; adding the constant completed execution of the unchanged pinned core method. No production code or assertion was weakened.",
+  "confirmed_findings": [
+    "The native frontend scale-down method removes the fourth local engine identity before awaiting worker/Core reconfiguration acknowledgements. With the current frozen-core utility guard rejecting reinitialize_distributed, that legacy call fails but its local core_engines list has already shortened. This is a deliberately invoked extracted-method counterexample; the current resident planner does not route serving transitions here.",
+    "The native DPEngineCoreProc reinitialize_distributed path calls shutdown before creating its new stateless DP group and reinitializing workers; executing the actual EngineCore.shutdown body invokes structured-backend cleanup, executor shutdown and scheduler shutdown callbacks. This is not evidence that every model tensor is reloaded, but it cannot be assumed to be the source-preserving transaction.",
+    "Native worker elastic shrink requires a non-null EPLB state. The tested resident-weight path intentionally has EPLB disabled and changes packed local expert capacity; it is not interchangeable with the legacy elastic/EPLB path.",
+    "Changing the parallel config's data_parallel_size does not replace EngineCore.dp_group. Executing its native unfinished-request synchronization still uses the original control group.",
+    "The existing SourceContextFence scope intentionally requires all four old cores. Relabelling it as a three-core source resume is rejected rather than fabricated into a serving resize."
+  ],
+  "remaining_coupled_changes": [
+    "Prepare candidate worker and independent EngineCore control groups without shutting down source state.",
+    "Keep frontend admission and coordinator waves closed until the target membership and all participants are acknowledged.",
+    "Preserve or install the actual request/KV state with target-owned acknowledgement before switching identities or releasing the source.",
+    "Use an explicit transaction for worker/Core/coordinator/frontend activation and rollback; do not invoke the old native scale-down method under the frozen source."
+  ],
+  "smallest_next_implementation_boundary": "A source-preserving control-plane prepare/activation transaction with CPU failure and ordering tests; only then a new GPU diagnostic that changes the actual serving membership. No repeat of the passed weight-only diagnostic.",
+  "production_runtime_modified_in_this_diagnosis": false,
+  "new_image_build_requested": false,
+  "new_GPU_job_requested": false,
+  "formal_ready": false
+}

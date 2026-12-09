@@ -53,6 +53,30 @@ def test_analyze_run_excludes_declared_warmup_from_overall(tmp_path):
     assert summary["phase_warmup_requests"] == 1
 
 
+def test_failed_requests_do_not_inflate_latency_or_serving_throughput():
+    analyzer = load_analyzer()
+    rows = [
+        {
+            "success": True,
+            "latency_ms": 1000,
+            "sent_at": 0.0,
+            "completed_at": 1.0,
+        },
+        {
+            "success": False,
+            "latency_ms": 1,
+            "sent_at": 0.0,
+            "completed_at": 0.001,
+        },
+    ]
+
+    summary = analyzer.summarize_requests(rows)
+
+    assert summary["latency_avg_ms"] == 1000
+    assert summary["throughput_req_s"] == 1.0
+    assert summary["success_rate"] == 0.5
+
+
 def test_router_summary_exposes_state_restore_evidence():
     analyzer = load_analyzer()
 

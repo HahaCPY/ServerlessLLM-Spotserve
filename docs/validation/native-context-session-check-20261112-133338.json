@@ -1,0 +1,39 @@
+{
+  "evidence_source": "user_supplied_job_status_and_complete_logs",
+  "submission_id": "check-session-4gpu-20261112-133338-8359",
+  "ray_job_status": "SUCCEEDED",
+  "reported_check_status": "FOUR_WORKERS_VISIBLE",
+  "scope": "ray_node_registration_and_logical_resources_only_not_cuda_engine_or_kv_validation",
+  "head_node_id": "32a7dcdf31b32a10e28df41e2e12bd6b4bf6e355c14e861aba59cb6e",
+  "gcs_address": "10.245.2.76:6379",
+  "previous_head_node_id_from_job_list": "00f5c3cfefb2446b7a17dbb30fc5444d96e4ba76dc8b245647b7faa8",
+  "previous_gcs_address": "10.245.2.247:6379",
+  "head_changed": true,
+  "observed_worker_counts_in_order_collapsed": [0, 3, 4],
+  "node_registration_wait_limit_s": 120,
+  "workers": [
+    {"node_id": "c30d89a9187e3010dcf5f54fd4071f1690a8f34fd431e71fb196188b", "ip": "10.245.1.203", "cpu": 4.0, "gpu": 1.0},
+    {"node_id": "dc43ad852d206226ae96474c1609cfc62a2ef7652495262b8f3aee8c", "ip": "10.245.2.237", "cpu": 4.0, "gpu": 1.0},
+    {"node_id": "0a0d953068a38861e3012d3fde1034e80a2b35e5d0a1e91cba17a95f", "ip": "10.245.2.57", "cpu": 4.0, "gpu": 1.0},
+    {"node_id": "b7eb272f7a304661123888a68400b68d8aa52e10d18421821a6b3e48", "ip": "10.245.0.229", "cpu": 4.0, "gpu": 1.0}
+  ],
+  "resource_registration_gate_passed": true,
+  "old_one_gpu_session_limit_no_longer_prevents_four_registered_workers": true,
+  "physical_gpu_identity_verified": false,
+  "installed_r9_sources_on_new_head_or_workers_verified": false,
+  "engine_pause_resume_verified": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false,
+  "code_or_image_changed_in_response": false,
+  "next_experiment": {
+    "runner": "deploy/cscc-ray/run_native_context_fence_canary.py",
+    "runner_sha256": "51c3f43825615bd7517e2e3a89dbf8282bd957783ccd75f485a3e2cd69df6ed8",
+    "same_existing_four_worker_session": true,
+    "gpu_wait_timeout_s": 120,
+    "startup_timeout_s": 600,
+    "inference_timeout_s": 180,
+    "new_output_directory_required": true,
+    "hypothesis": "With four distinct GPU workers now registered in a new session, the unchanged tiny native source-fence canary can reach installed-source and physical-worker checks, then native engine pause/hold/resume verification.",
+    "difference_from_prior_failed_native_attempts": "The resource prerequisite has been demonstrated in a different Ray head/session; prior attempts used the one-GPU session and never reached engine startup. Shorten only the provisioning wait because resources are already present. Do not change numerical/protocol acceptance criteria."
+  }
+}

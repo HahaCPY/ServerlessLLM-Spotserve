@@ -1,0 +1,92 @@
+{
+  "date": "2026-11-14",
+  "status": "CPU_original_request_result_ownership_passed_native_unverified",
+  "diagnosis_before_changes": {
+    "environment": "actual_RoundRobinRouter_inference_coroutine_fake_backend_no_HTTP_server_or_Ray_cluster",
+    "source_error": "source_engine_closed_after_native_handoff",
+    "separate_fake_target_response_available": true,
+    "original_HTTP_coroutine_result": {"error": "source_engine_closed_after_native_handoff"},
+    "supported_cause": "router_awaited_source_backend_without_transaction_owned_target_result_channel",
+    "not_claimed": "this_diagnostic_was_not_a_native_handoff_or_GPU_reproduction"
+  },
+  "changes": [
+    "explicit_single_live_request_claim_before_source_fence",
+    "router_races_source_completion_with_owned_claim_then_awaits_transaction_result",
+    "certain_abort_returns_source_result_unknown_handoff_is_terminal_no_legacy_replay",
+    "target_admission_receives_native_KV_descriptor_full_sampled_input_and_remaining_output_budget",
+    "snapshot_and_computed_prefix_digests_and_one_pending_token_checked",
+    "existing_backend_full_token_response_assembly_reused_no_fragment_concatenation",
+    "validate_target_request_ID_full_output_prefix_prompt_completion_budget_and_usage_before_external_ID_rewrite",
+    "target_slot_reserved_until_resumed_decode_finishes_not_client_timeout",
+    "client_disconnect_does_not_cancel_claimed_transaction_or_committed_native_task",
+    "ordinary_unclaimed_request_cancellation_preserved",
+    "duplicate_request_ID_cannot_steal_or_untrack_another_owned_entry",
+    "precommit_client_disconnect_prevents_orphan_source_admission_restore",
+    "pending_source_awaits_tracked_and_exceptions_observed_not_treated_as_teardown_ACKs"
+  ],
+  "scope": {
+    "source_EP": 1,
+    "target_EP": 2,
+    "source_requests": 1,
+    "prepared_peer_loaded_target_only": true,
+    "explicit_input_token_IDs": true,
+    "greedy": true,
+    "ignore_EOS": true,
+    "streaming": false,
+    "multiple_sequences": false,
+    "automatic_planner_invocation": false,
+    "actual_Ray_backend_client_binding_verified": false,
+    "native_target_rank_admission_supplied": false
+  },
+  "validation": {
+    "pytest": {
+      "command": "CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 PYTHONPATH=.:tests/spotserve_test /work/containers/s112060021/Qwen3/vllm/.venv/bin/python -m pytest tests/spotserve_test/test_resident_request_result.py tests/spotserve_test/test_router_state.py tests/spotserve_test/test_vllm_deployment_adapter.py tests/spotserve_test/test_reparallelization_executor.py tests/spotserve_test/test_spotserve_core_validation.py -q",
+      "tests": 105,
+      "new_request_result_cases": 29,
+      "passed": 105,
+      "seconds": 0.85,
+      "exit_code": 0,
+      "GPUs_hidden": true,
+      "native_vLLM_model_loaded": false,
+      "Ray_cluster_started": false
+    },
+    "unittest": {
+      "command": "PYTHONPATH=.:tests/spotserve_test /tmp/spotserve-context-test.hYMK2o/bin/python -m unittest test_resident_source_release test_resident_router_transaction test_resident_handoff_ack_boundary test_resident_handoff_adapter test_joining_handoff test_nixl_handoff test_model_context test_model_context_formal_gate test_resident_transition_planner -q",
+      "tests": 92,
+      "passed": 92,
+      "seconds": 0.496,
+      "exit_code": 0,
+      "environment": "CPU_only_local_socket_and_thread_wakeup_allowed_fake_processes"
+    },
+    "syntax": "passed_four_changed_Python_files",
+    "git_diff_check": "passed",
+    "formal_gate": "resident_model_context_runtime_not_connected",
+    "formal_ready": false,
+    "failed_new_boundary_before_correction": {
+      "test": "test_precommit_client_disconnect_cannot_reopen_orphan_source_admission",
+      "initial_result": "failed_source_ready_was_true_after_client_cancellation_and_foreign_capability_preflight",
+      "supported_cause": "known_abort_restored_source_admission_without_client_liveness_check",
+      "correction": "mark_detached_claimed_client_and_reject_source_admission_restore",
+      "final_result": "passed_in_105_case_regression",
+      "same_issue_failed_attempts": 1
+    }
+  },
+  "remaining": [
+    "actual_Ray_backend_actor_to_native_client_binding",
+    "target_rank_native_admission_and_distributed_source_release_ACK",
+    "Qwen_peer_weight_transport_and_combined_CSCC_hooks",
+    "multi_request_multi_instance_and_general_EP4_survivor_resize",
+    "prior_three_attempt_cross_shape_native_exact_token_mismatch_fixed_KV_logits_diagnostic_still_needed",
+    "native_end_to_end_preemption_and_separate_F1_F2_validation"
+  ],
+  "preserved": {
+    "r12_archive_sha256": "a7c810186e6706966e9b80e6774df89939264e95a89ab724d4a5ec6871d01a72",
+    "r13_archive_sha256": "8c519eda83209a5e741249468690578fc0170184ebdb335ebcee421bdff36146",
+    "r13_build_deferred": true,
+    "GPU_numerical_criteria_unchanged": true,
+    "services_stopped": false,
+    "image_built": false,
+    "GPU_job_submitted": false,
+    "formal_gate_opened": false
+  }
+}

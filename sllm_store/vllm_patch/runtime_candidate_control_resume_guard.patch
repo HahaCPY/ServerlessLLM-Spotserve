@@ -1,0 +1,10 @@
+diff --git a/vllm/v1/engine/core.py b/vllm/v1/engine/core.py
+--- a/vllm/v1/engine/core.py
++++ b/vllm/v1/engine/core.py
+@@ -947,2 +947,6 @@
+                 method = getattr(self, method_name)
++                if method_name == "prepare_context_fence_resume":
++                    from sllm.vllm_candidate_control_group import guard_source_resume_with_candidate
++
++                    guard_source_resume_with_candidate(self)
+                 result = method(*self._convert_msgspec_args(method, args))

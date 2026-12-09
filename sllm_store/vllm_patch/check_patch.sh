@@ -27,6 +27,13 @@ PATCH_FILES=(
     "$SCRIPT_DIR/runtime_sparse_a2a.patch"
     "$SCRIPT_DIR/runtime_elastic_ep.patch"
     "$SCRIPT_DIR/runtime_ray_dp_placement.patch"
+    "$SCRIPT_DIR/runtime_ray_dp_unique_names.patch"
+    "$SCRIPT_DIR/runtime_model_context_inventory.patch"
+    "$SCRIPT_DIR/runtime_retained_ep_staging.patch"
+    "$SCRIPT_DIR/runtime_context_fence.patch"
+    "$SCRIPT_DIR/runtime_frozen_weight_stage.patch"
+    "$SCRIPT_DIR/runtime_qwen4_source.patch"
+    "$SCRIPT_DIR/runtime_qwen4_target.patch"
 )
 
 VLLM_PATH_OUTPUT=$(python -c "import vllm; import os; print(os.path.dirname(os.path.abspath(vllm.__file__)))" 2>/dev/null)
@@ -180,5 +187,12 @@ fi
 if ! grep -q '"VLLM_RAY_DP_PLACEMENT_NODE_IPS"' "$VLLM_PATH/envs.py" ||
     ! grep -q "placement_node_ips =" "$VLLM_PATH/v1/engine/utils.py"; then
     echo "Missing patched vLLM reserved-worker Ray DP placement" >&2
+    exit 1
+fi
+if ! grep -Fq 'name=f"dp_rank_{len(placement_groups)}_{uuid.uuid4().hex}"' \
+    "$VLLM_PATH/v1/engine/utils.py" ||
+    ! grep -Fq 'name=f"dp_rank_{rank}_{uuid.uuid4().hex}"' \
+    "$VLLM_PATH/v1/engine/utils.py"; then
+    echo "Missing patched vLLM unique Ray DP placement-group names" >&2
     exit 1
 fi

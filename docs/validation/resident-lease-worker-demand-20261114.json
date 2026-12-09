@@ -1,0 +1,87 @@
+{
+  "date": "2026-11-14",
+  "status": "optional_one_worker_mode_CPU_verified_CSCC_submission_pending",
+  "received_evidence": {
+    "submission_id": "cross-host-lease-20261114-202341-5144",
+    "ray_version": "2.58.0",
+    "driver_head_ip": "10.245.1.243",
+    "result_status": "blocked",
+    "result_phase": "existing_node_identity",
+    "duration_checks_executed": false,
+    "later_State_API": {
+      "HTTP": 200,
+      "total": 1,
+      "alive_nodes": 1,
+      "head_node_id": "4e2b82688a216bc5af38553ca5fecc23841071d61e7f89f4281610cd",
+      "head_ip": "10.245.1.145",
+      "GPU_workers": 0,
+      "same_head_ip_as_failed_job": false,
+      "used_as_failed_job_historical_snapshot": false
+    }
+  },
+  "supported_diagnosis": {
+    "code": "r1_only_requested_zero_CPU_zero_GPU_actors_and_requires_two_already_alive_nodes",
+    "platform_rule": "workers_start_on_demand_X_CSCC_GPUs_is_a_maximum_not_a_running_worker_count",
+    "primary_source": "https://nthu-cscc.github.io/CSCC_AI_Platform_Documentation/user-guide/ray/",
+    "scope": "head_only_session_cannot_be_bootstrapped_by_resource_free_canary",
+    "original_job_exact_node_count_known": false,
+    "native_lease_failure_demonstrated": false
+  },
+  "minimal_change": {
+    "opt_in_flag": "--request-one-worker",
+    "default_mode_requests_GPU": false,
+    "request_condition": "fewer_than_two_live_Ray_nodes",
+    "maximum_new_logical_GPU_reservation": 1,
+    "actual_platform_worker_count_capped_by_one_logical_request": false,
+    "current_session_GPU_cap_and_gang_settings_verified": false,
+    "before_submission": "confirm_actual_session_GPU_cap_in_platform_UI_gang_may_start_entire_configured_group",
+    "default_worker_wait_seconds": 180,
+    "maximum_configurable_wait_seconds": 300,
+    "GPU_compute_or_model_loading": false,
+    "session_headers_changed": false,
+    "automatic_second_worker_or_retry": false,
+    "same_kernel_placement": "blocked_no_cross_host_claim",
+    "cleanup": "kill_only_owned_reservation_and_probe_actors_disconnect_driver_no_session_stop",
+    "actual_worker_exit_or_quota_release_verified": false,
+    "production_lease_helper_changed": false
+  },
+  "fault_and_correction": {
+    "initial_test_failure": "reservation_actor_mixed_into_probe_identity_list",
+    "diagnostic_result": "requested_node_identity_mismatch_before_control_cases",
+    "correction": "separate_all_owned_actors_cleanup_list_from_affinity_probe_list",
+    "identity_guard_relaxed": false,
+    "final_result": "18_canary_tests_passed"
+  },
+  "validation": {
+    "command": "PYTHONPATH=.:tests/spotserve_test /tmp/spotserve-context-test.hYMK2o/bin/python -m unittest test_cross_host_lease_canary test_resident_lease test_resident_source_release test_resident_router_transaction test_resident_handoff_ack_boundary test_resident_handoff_adapter test_joining_handoff test_nixl_handoff test_model_context test_model_context_formal_gate test_resident_transition_planner -q",
+    "passed": 122,
+    "seconds": 1.455,
+    "exit_code": 0,
+    "canary_tests": 18,
+    "coverage": [
+      "head_only_default_stops_without_requesting_GPU_and_records_count",
+      "opt_in_requests_exactly_one_worker_and_keeps_it_during_control_cases",
+      "existing_nodes_do_not_trigger_new_GPU_reservation",
+      "worker_timeout_and_invalid_logical_reservation_cleanup_without_retry",
+      "same_kernel_blocks_without_second_GPU_request",
+      "logical_GPU_identity_and_argument_timeout_bounds",
+      "packaging_production_helper_identity_and_isolated_no_Ray_dry_run"
+    ],
+    "Ray_transport": "local_doubles_not_real_runtime",
+    "local_GPU_test_performed": false,
+    "real_CSCC_R2_job_submitted": false,
+    "formal_ready": false
+  },
+  "handoff": {
+    "archive": "/work/containers/s112060021/resident-cross-host-lease-20261114-r2.tar.gz",
+    "sha256": "9f62e5fcb56dd921c3ad8c880f79adea8ff8a427290bf946ae472490e31890ec",
+    "source_sha256": {
+      "run_cross_host_lease_canary.py": "469ecbd28e9d694b57096c5ba2abdd713f0f1a505c45c96f5f14b6526603fbed",
+      "lease_protocol.py": "f0cdd5800e6347e6b3c6d9298b6c8508edcc61fa45da59fbc0753e681a502dc4"
+    },
+    "r1_archive_sha256_unchanged": "3a28cc2b2c39fff8424d36bf1d66e988b607d9cf42ec6cbf5b7331f5e4c17331",
+    "image_build_required": false,
+    "native_handoff_verified": false,
+    "formal_ready": false
+  }
+}

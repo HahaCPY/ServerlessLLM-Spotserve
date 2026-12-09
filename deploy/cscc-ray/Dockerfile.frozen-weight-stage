@@ -1,0 +1,21 @@
+ARG CSCC_R9_IMAGE=192.168.110.1:30003/p26000110/spotserve-moe-ray:2.58.0-vllm0.11.2-roce-r9-context-fence
+FROM ${CSCC_R9_IMAGE}
+
+# Source-only staging/discard integration. No serving resize or KV handoff.
+USER root
+WORKDIR /app
+COPY sllm/ /opt/spotserve-frozen-stage/sllm/
+COPY sllm_store/vllm_patch/ /opt/spotserve-frozen-stage/sllm_store/vllm_patch/
+COPY deploy/cscc-ray/context_fence_image.py /app/deploy/cscc-ray/context_fence_image.py
+COPY deploy/cscc-ray/frozen_weight_stage_image.py /app/deploy/cscc-ray/frozen_weight_stage_image.py
+COPY deploy/cscc-ray/run_native_context_fence_canary.py /app/deploy/cscc-ray/run_native_context_fence_canary.py
+COPY deploy/cscc-ray/run_native_frozen_weight_stage_canary.py /app/deploy/cscc-ray/run_native_frozen_weight_stage_canary.py
+ENV SPOTSERVE_CONTEXT_FENCE_SOURCES=/opt/spotserve-frozen-stage
+RUN SPOTSERVE_FROZEN_WEIGHT_STAGE_IMAGE_BUILD=1 python /app/deploy/cscc-ray/frozen_weight_stage_image.py --apply && \
+    python /app/deploy/cscc-ray/frozen_weight_stage_image.py --check && \
+    python /app/deploy/cscc-ray/context_fence_image.py --check && \
+    /app/vllm_patch/check_patch.sh && \
+    python /app/deploy/cscc-ray/check_dp_placement_names.py
+USER ray
+WORKDIR /app
+RUN python /app/deploy/cscc-ray/frozen_weight_stage_image.py --check

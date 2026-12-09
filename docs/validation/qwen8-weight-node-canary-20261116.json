@@ -1,0 +1,91 @@
+{
+  "date_taipei": "2026-11-16",
+  "scope": "actor_bound_weight_endpoints_and_uploaded_eight_GPU_tiny_NIXL_canary_preparation_CPU_only",
+  "status": "ready_for_user_submitted_transport_canary_not_Qwen_or_F1_F2",
+  "files": [
+    "sllm/spot/qwen8_weight_endpoint.py",
+    "deploy/cscc-ray/run_qwen8_weight_node_canary.py",
+    "scripts/package_qwen8_weight_canary.py",
+    "tests/spotserve_test/test_qwen8_weight_endpoint.py",
+    "tests/spotserve_test/test_qwen8_weight_node_canary.py"
+  ],
+  "artifact": {
+    "path": "/work/containers/s112060021/qwen8-weight-node-canary-20261116-r1.tar.gz",
+    "sha256": "875c815908c4a890df2fea9827991515e2fa4da99a5a189a791bc3c659b4a2ea",
+    "isolated_package_initializers": true,
+    "image_build_required_for_uploaded_code": false,
+    "native_image_library_compatibility_verified": false
+  },
+  "endpoint_design": {
+    "bindings_cover_actual_actor_Ray_node_PID_GPU_UUID_model_owner_role_transaction_epoch_and_plan_digest": true,
+    "single_use_no_blind_replay": true,
+    "native_transport_objects_retained_before_partial_operations": true,
+    "fresh_topology_capacity_and_source_inventory_checked_between_phases": true,
+    "candidate_storage_credit_requires_same_actual_owned_storage": true,
+    "all_peer_receipts_required_before_source_transport_deregistration": true,
+    "source_pins_remain_owned_after_transport_close": true,
+    "native_Qwen_engine_quiescence_integration_connected": false
+  },
+  "proposed_canary": {
+    "maximum_GPUs": 8,
+    "owned_actors": 8,
+    "CPU_per_actor": 1,
+    "GPU_per_actor": 1,
+    "PG_strategy": "STRICT_SPREAD",
+    "distinct_Ray_nodes_required": 8,
+    "default_requested_topology": "topology_agnostic",
+    "physical_host_identity_unknown_is_not_cross_host_success": true,
+    "optional_strict_cross_host_requires_existing_verified_host_evidence": true,
+    "wait_for_more_hosts": false,
+    "sources": "two_immutable_synthetic_GPU_tensor_owners_not_Qwen_engines",
+    "targets": "four_candidate_tensor_buffer_owners_including_two_existing_source_owners",
+    "protected_workers": "two_GPU_sentinels_no_serving_or_inference_claim",
+    "other_two_workers": "reserved_inventory_participants_not_extra_model_instances",
+    "checkpoint_reads": 0,
+    "engine_loads": 0,
+    "GPU_registration_and_PG_total_wait_budget_s": 600,
+    "source_publication_prepare_and_READ_combined_budget_s": 30,
+    "owned_actor_and_PG_cleanup_shared_budget_s": 30,
+    "queue_and_session_bootstrap_time_not_part_of_driver_PG_budget": true,
+    "cleanup_scope": "only_this_job_owned_actors_and_PG_not_shared_Pods_or_session",
+    "gang_session_workers_may_remain_charged_until_user_ends_session": true
+  },
+  "CPU_validation": {
+    "new_endpoint_and_driver_tests": {"run": 15, "passed": 15, "failed": 0},
+    "combined_core_suite": {"run": 112, "passed": 112, "failed": 0, "includes_new_suite": true},
+    "dynamic_topology_regression": {"run": 19, "passed": 19, "failed": 0},
+    "related_unit_regression": {"run": 113, "passed": 108, "failed": 0, "skipped": 5},
+    "full_controller_mock": "mock_Ray_runtime_identities_and_mock_CUDA_transport_labels_with_actual_CPU_buffer_READs_not_native_GPU_evidence",
+    "mock_failure_diagnosis": "initial_10_KB_fixture_budget_could_not_cover_explicit_1_MiB_canary_overhead",
+    "mock_correction": "only_fixture_budget_changed_to_256_MiB_no_runtime_timeout_or_memory_gate_changed",
+    "package_hash_member_hash_AST_whitespace_and_stdlib_only_extracted_dry_run": "passed",
+    "baseline_eight_GPU_entrypoint_config_and_trace_hashes": "unchanged",
+    "ruff": "not_run_no_local_binary"
+  },
+  "user_acceptance": {
+    "execution_status": "not_run_waiting_for_user_submission",
+    "expected_status": "passed_tiny_native_weight_stage_only",
+    "expected_observed_ray_node_count": 8,
+    "expected_observed_gpu_count": 8,
+    "expected_all_checks_true": true,
+    "expected_cleanup_errors": [],
+    "expected_owned_actor_death_observed": 8,
+    "expected_PG_removal_acknowledged": true,
+    "cross_host_claim_additionally_requires": "cross_host_transfer_verified_true_and_actual_verified_host_peer_edge"
+  },
+  "not_verified_here": [
+    "native_CUDA_NIXL_UCX_library_and_driver_compatibility",
+    "actual_cross_Ray_node_or_cross_physical_host_transfer",
+    "native_Qwen_weight_activation_and_EP_DP_group_change",
+    "KV_handoff_request_ownership_or_source_release",
+    "simultaneous_unaffected_instance_serving",
+    "Qwen_cross_configuration_logits",
+    "formal_F1_F2"
+  ],
+  "CSCC_Ray_API_contacted": false,
+  "GPU_job_submitted": false,
+  "GPU_demand_added_here": false,
+  "Qwen_loaded_here": false,
+  "image_changed": false,
+  "formal_ready": false
+}

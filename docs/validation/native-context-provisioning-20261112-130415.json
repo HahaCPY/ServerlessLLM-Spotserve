@@ -1,0 +1,52 @@
+{
+  "evidence_source": "user_supplied_job_status_logs_and_dashboard_screenshot",
+  "submission_id": "native-context-4gpu-20261112-130415-10446",
+  "ray_job_status": "FAILED",
+  "driver_exit_code": 2,
+  "diagnostic_status": "blocked",
+  "persistent_state": "/home/ps2026004/ServerlessLLM-Spotserve/results/native-context-4gpu-20261112-130415-10446/native-context-state.json",
+  "persistent_state_received": false,
+  "driver_gcs_address_from_logs": "10.245.2.247:6379",
+  "same_gcs_address_as_first_attempt": true,
+  "subsequent_local_header_check": {
+    "evidence_source": "user_supplied_whitelisted_header_output",
+    "X-CSCC-GPUs": "4",
+    "X-CSCC-Gang": "true",
+    "X-CSCC-Queue": "rtx-5090-preemptible-queue",
+    "X-CSCC-Image": "192.168.110.1:30003/p26000110/spotserve-moe-ray:2.58.0-vllm0.11.2-roce-r9-context-fence",
+    "proves_session_creation_headers": false
+  },
+  "placement_group_id_from_logs": "00e2fb6158c5dedd6b37e7dd4def03000000",
+  "requested_bundles": [{"CPU": 1, "GPU": 1}, {"CPU": 1, "GPU": 1}, {"CPU": 1, "GPU": 1}, {"CPU": 1, "GPU": 1}],
+  "strategy": "STRICT_SPREAD",
+  "observed_ray_cluster_gpu_values": [0.0],
+  "dashboard_session": {
+    "job": "JOB261112003346",
+    "status": "RUNNING",
+    "gpus": 1,
+    "queue": "rtx-5090-preemptible-queue",
+    "started_local_display": "2026-11-12 12:00",
+    "maximum_end_local_display": "2026-11-13 12:00"
+  },
+  "confirmed_findings": [
+    "Both submissions connected to the same GCS address and did not reach native engine startup.",
+    "The dashboard shows a pre-existing one-GPU session, insufficient for four one-GPU bundles.",
+    "A running session ignores subsequent GPU/image header changes according to platform documentation; resubmitting alone does not replace it."
+  ],
+  "platform_documentation": "https://nthu-cscc.github.io/CSCC_AI_Platform_Documentation/user-guide/ray/",
+  "not_established": [
+    "client_headers_used_when_the_session_was_originally_created",
+    "whether_the_one_GPU_limit_was_requested_or_capped_by_quota",
+    "why_no_GPU_worker_joined_even_within_the_one_GPU_limit",
+    "Kubernetes_worker_pod_states_and_events",
+    "platform_wide_physical_GPU_availability",
+    "persistent_state_CPU_validation_and_cleanup_fields"
+  ],
+  "meaningful_gpu_attempts_with_same_unresolved_provisioning_issue": 2,
+  "code_or_image_changed_in_response": false,
+  "another_gpu_attempt_submitted_here": false,
+  "engine_pause_resume_verified": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false,
+  "next_minimal_diagnostic": "Local headers are now confirmed as four GPUs/gang/r9. Check no other running work needs preserving before ending the old one-GPU session. In a new session, use a bounded CPU-only node-registration check (no model/inference) and verify the dashboard's effective four-GPU limit before another native engine attempt. Do not rerun the full canary unchanged in the old session."
+}

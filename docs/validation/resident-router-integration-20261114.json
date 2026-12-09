@@ -1,0 +1,102 @@
+{
+  "date": "2026-11-14",
+  "status": "CPU_integration_boundaries_passed_native_and_formal_unverified",
+  "delivery": "continue_local_consolidation_no_new_image_or_GPU_submission_requested",
+  "confirmed_diagnostics_before_changes": [
+    {
+      "issue": "resident_handoff_accepted_foreign_target_commit_transaction",
+      "observed": "foreign_target_committed_ACK_led_to_source_release_callback",
+      "correction": "bind_capabilities_export_KV_receipt_commit_abort_and_resume_to_the_same_transaction"
+    },
+    {
+      "issue": "router_switch_had_no_expected_source_or_epoch_guard",
+      "observed": "source_replacement_during_scheduler_await_was_overwritten_and_moved_to_deleting_pool",
+      "correction": "optional_atomic_expected_source_handle_identity_and_route_epoch_check_with_target_liveness"
+    },
+    {
+      "issue": "legacy_backend_shutdown_was_not_a_physical_release_ACK",
+      "observed": "engine_attribute_removed_without_explicit_native_shutdown_while_external_reference_survived",
+      "correction": "separate_owned_EP1_UniProc_native_shutdown_and_process_exit_acknowledgement_no_silent_stop_fallback"
+    },
+    {
+      "issue": "new_router_wrapper_closed_admission_before_rejecting_expired_input",
+      "observed": "expired_notice_deadline_mutated_source_admission_with_zero_backend_operations",
+      "correction": "validate_deadline_and_callbacks_before_router_mutation_and_recheck_after_planner_and_source_locks"
+    }
+  ],
+  "CPU_verified": [
+    "real_router_switch_and_InstanceHandle_admission_methods",
+    "real_RoundRobinRouter_class_with_fake_native_backend_transport",
+    "prepared_single_EP1_to_peer_loaded_EP2_target_only",
+    "source_and_target_geometry_backend_identity_and_unrouted_target_checks",
+    "same_transaction_weight_KV_authorization_and_commit_proofs_before_publication",
+    "source_handle_replacement_route_epoch_change_or_dead_target_rejects_publication",
+    "native_shutdown_callback_and_owned_process_exit_before_source_release_ACK",
+    "silent_None_foreign_or_unknown_release_keeps_cleanup_pending",
+    "certain_precommit_abort_restores_admission_but_never_undoes_external_preemption",
+    "unknown_receive_commit_cancel_or_rollback_keeps_owned_sources_and_router_hold",
+    "formal_gate_and_resident_planner_support_not_relaxed"
+  ],
+  "validation": {
+    "CPU_unittest_final": {
+      "command": "PYTHONPATH=.:tests/spotserve_test /tmp/spotserve-context-test.hYMK2o/bin/python -m unittest test_resident_source_release test_resident_router_transaction test_resident_handoff_ack_boundary test_resident_handoff_adapter test_joining_handoff test_nixl_handoff test_model_context test_model_context_formal_gate test_resident_transition_planner -q",
+      "tests": 92,
+      "passed": 92,
+      "skipped": 0,
+      "seconds": 0.493,
+      "exit_code": 0,
+      "environment": "CPU_only_with_local_socket_access_for_asyncio_executor_cleanup"
+    },
+    "real_Ray_import_router_regression_final": {
+      "command": "CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 PYTHONPATH=. /work/containers/s112060021/Qwen3/vllm/.venv/bin/python -m pytest tests/spotserve_test/test_router_state.py tests/spotserve_test/test_vllm_deployment_adapter.py tests/spotserve_test/test_reparallelization_executor.py -q",
+      "tests": 55,
+      "passed": 55,
+      "seconds": 0.68,
+      "exit_code": 0,
+      "GPU_hidden": true,
+      "Ray_cluster_started": false,
+      "native_model_inference_performed": false
+    },
+    "failed_or_interrupted_validation_attempts": [
+      {
+        "kind": "restricted_sandbox_asyncio_executor_cleanup",
+        "first_suite": "first_test_assertions_passed_then_runner_teardown_hung_stopped_with_SIGINT",
+        "second_diagnostic": "one_test_with_faulthandler_5s_and_timeout_15s_stack_in_selectors_select_asyncio_Runner_close_exit_124",
+        "third_comparison": "same_one_test_with_local_socket_access_passed_0.020s_exit_0",
+        "production_code_workaround_added": false,
+        "interpretation": "consistent_with_restricted_cross_thread_event_loop_wakeup_not_a_native_engine_shutdown_failure"
+      },
+      {
+        "kind": "existing_fake_backend_tests_missing_fake_Ray_node_inventory",
+        "initial": "51_passed_3_failed_before_new_switch_code_at_ray_nodes_without_ray_init",
+        "correction": "only_three_unit_test_fixtures_now_supply_explicit_fake_logical_worker_resources",
+        "production_node_discovery_changed": false,
+        "rerun": "54_passed_then_55_passed_with_new_real_router_integration_test"
+      }
+    ]
+  },
+  "preserved": {
+    "CSCC_r12_GPU_evidence": true,
+    "r13_build_archive_overwritten": false,
+    "native_GPU_exact_output_criterion_relaxed": false,
+    "MoE_kernel_tolerance_changed": false,
+    "background_services_stopped": false,
+    "installed_image_sources_changed": false,
+    "formal_ready_override_added": false
+  },
+  "remaining_boundaries": [
+    "planner_and_HTTP_request_result_ownership_do_not_yet_automatically_invoke_the_prepared_router_transaction",
+    "single_prepared_EP1_to_EP2_scope_is_not_multi_instance_F1_F2_or_general_EP4_survivor_resize",
+    "actual_Ray_backend_actor_client_binding_and_distributed_release_ACK_not_yet_supplied",
+    "native_resident_peer_loader_remains_Granite_specific_not_CSCC_Qwen_support",
+    "CSCC_r12_EP4_fence_and_local_single_core_NIXL_hooks_are_not_yet_a_validated_combined_image",
+    "new_native_release_scope_is_local_EP1_UniProc_not_Ray_DP_actor_shutdown",
+    "native_cross_shape_exact_output_mismatch_from_prior_three_Granite_attempts_remains_unresolved_no_fourth_run_performed",
+    "real_GPU_abort_resume_router_release_and_end_to_end_preemption_still_need_native_evidence"
+  ],
+  "smallest_remaining_native_numerical_diagnostic": "fixed_historical_KV_next_token_logits_comparison_not_another_F1_F2_or_full_combined_retry",
+  "image_built": false,
+  "GPU_job_submitted": false,
+  "native_resize_committed": false,
+  "formal_ready": false
+}

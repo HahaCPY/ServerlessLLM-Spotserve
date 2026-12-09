@@ -1,0 +1,1099 @@
+{
+  "coordinator_constructor_AST_sha256": "61a6fe5618f4a6feccf9c20963675b644aa4d30ddbdc9fc740f6e61c99c85743",
+  "coordinator_engine_state_AST_sha256": "c2b2a18214c90251482f07c2d7b7bf2351a4edf3d6a4446a8c1aedf8ebdc90df",
+  "installed_vllm_audit_targets": [
+    "config/parallel.py",
+    "distributed/device_communicators/cuda_communicator.py",
+    "distributed/eplb/eplb_state.py",
+    "distributed/kv_transfer/kv_connector/v1/nixl_connector.py",
+    "envs.py",
+    "model_executor/layers/fused_moe/all2all_utils.py",
+    "model_executor/layers/fused_moe/config.py",
+    "model_executor/layers/fused_moe/fused_moe_modular_method.py",
+    "model_executor/layers/fused_moe/unquantized_fused_moe_method.py",
+    "model_executor/model_loader/__init__.py",
+    "model_executor/model_loader/sllm_loader.py",
+    "model_executor/models/qwen2_moe.py",
+    "spotserve_moe.py",
+    "v1/engine/__init__.py",
+    "v1/engine/async_llm.py",
+    "v1/engine/coordinator.py",
+    "v1/engine/core.py",
+    "v1/engine/core_client.py",
+    "v1/engine/utils.py",
+    "v1/executor/abstract.py",
+    "v1/worker/gpu_model_runner.py",
+    "v1/worker/gpu_worker.py",
+    "v1/worker/worker_base.py"
+  ],
+  "modules": {
+    "sllm.spot.context_fence_adapter": {
+      "exports": [
+        "CONTROL_MARKER",
+        "ClientAdmissionFence",
+        "FENCE_ABI",
+        "ModelContextError",
+        "SourceContextFence",
+        "_transaction",
+        "admission_fence",
+        "asyncio",
+        "fenced_add_request",
+        "math",
+        "time"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        },
+        {
+          "module": "sllm.vllm_context_fence",
+          "names": [
+            "CONTROL_MARKER",
+            "FENCE_ABI",
+            "_transaction"
+          ]
+        }
+      ],
+      "path": "sllm/spot/context_fence_adapter.py",
+      "sha256": "f15cad14331ace68150affb130d08eb7b327886d7a55c13e77ccc27564b48e70"
+    },
+    "sllm.spot.frozen_weight_stage_adapter": {
+      "exports": [
+        "FrozenSourceWeightStaging",
+        "ModelContextError",
+        "RetainedEPStagingAdapter",
+        "SimpleNamespace",
+        "asyncio",
+        "math",
+        "time"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        },
+        {
+          "module": "sllm.spot.retained_ep_adapter",
+          "names": [
+            "RetainedEPStagingAdapter"
+          ]
+        }
+      ],
+      "path": "sllm/spot/frozen_weight_stage_adapter.py",
+      "sha256": "08e4157d19fa4f1fab833f1c6bb3c87c58550a2ce8a452e59d3a19bf1537a53c"
+    },
+    "sllm.spot.idle_tail_topology": {
+      "exports": [
+        "ControlGroupSpec",
+        "FENCE_ABI",
+        "IdleTailFrontendPreparation",
+        "ModelContextError",
+        "SimpleNamespace",
+        "SourceContextFence",
+        "asyncio",
+        "math",
+        "uuid",
+        "validate_prepared_control_groups"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.context_fence_adapter",
+          "names": [
+            "SourceContextFence"
+          ]
+        },
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        },
+        {
+          "module": "sllm.spot.topology_control",
+          "names": [
+            "validate_prepared_control_groups"
+          ]
+        },
+        {
+          "module": "sllm.vllm_candidate_control_group",
+          "names": [
+            "ControlGroupSpec"
+          ]
+        },
+        {
+          "module": "sllm.vllm_context_fence",
+          "names": [
+            "FENCE_ABI"
+          ]
+        }
+      ],
+      "path": "sllm/spot/idle_tail_topology.py",
+      "sha256": "ee577b6979093697e51892739762caefe758f3e58b82cd0ff8c023c3b7672fca"
+    },
+    "sllm.spot.joint_topology_probe": {
+      "exports": [
+        "ControlGroupSpec",
+        "FrozenSourceWeightStaging",
+        "IdleTailFrontendPreparation",
+        "JointTopologyRollbackProbe",
+        "ModelContextError",
+        "SourceContextFence",
+        "asyncio",
+        "math",
+        "time",
+        "validate_prepared_control_groups"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.context_fence_adapter",
+          "names": [
+            "SourceContextFence"
+          ]
+        },
+        {
+          "module": "sllm.spot.frozen_weight_stage_adapter",
+          "names": [
+            "FrozenSourceWeightStaging"
+          ]
+        },
+        {
+          "module": "sllm.spot.idle_tail_topology",
+          "names": [
+            "IdleTailFrontendPreparation"
+          ]
+        },
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        },
+        {
+          "module": "sllm.spot.topology_control",
+          "names": [
+            "validate_prepared_control_groups"
+          ]
+        },
+        {
+          "module": "sllm.vllm_candidate_control_group",
+          "names": [
+            "ControlGroupSpec"
+          ]
+        }
+      ],
+      "path": "sllm/spot/joint_topology_probe.py",
+      "sha256": "275988d8580f1b015d2af3fd391891ca8a2a35a47e9d399aebba3535e0a457e7"
+    },
+    "sllm.spot.model_context": {
+      "exports": [
+        "Any",
+        "Callable",
+        "Iterable",
+        "KVReceipt",
+        "KVRequirement",
+        "ModelContextError",
+        "ModelContextPlan",
+        "ModelContextTransaction",
+        "Movement",
+        "RequiredShard",
+        "ResidentShard",
+        "Shard",
+        "WeightReceipt",
+        "_call",
+        "annotations",
+        "asdict",
+        "asyncio",
+        "dataclass",
+        "formal_model_context_readiness",
+        "inspect",
+        "lru_cache",
+        "map_context_devices",
+        "math",
+        "model_context_plan_from_wire",
+        "model_context_plan_to_wire",
+        "plan_model_context",
+        "residents_from_runtime_inventory",
+        "time",
+        "validate_weight_receipt"
+      ],
+      "imports": [],
+      "path": "sllm/spot/model_context.py",
+      "sha256": "9b04c9991a43857be603e359e39876c06fa94f511e1d2f6bb9adf803e452d807"
+    },
+    "sllm.spot.resident_peer_plan": {
+      "exports": [
+        "EXPERT",
+        "ModelContextError",
+        "RequiredShard",
+        "Shard",
+        "joining_peer_plan",
+        "plan_model_context",
+        "re",
+        "residents_from_runtime_inventory",
+        "shard_from_row",
+        "verify_peer_agent_identity"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError",
+            "RequiredShard",
+            "Shard",
+            "plan_model_context",
+            "residents_from_runtime_inventory"
+          ]
+        }
+      ],
+      "path": "sllm/spot/resident_peer_plan.py",
+      "sha256": "a21c0fff6d8426d776ec52729cfacb042f280f1d3d1a0702625b7eed1982b418"
+    },
+    "sllm.spot.retained_ep_adapter": {
+      "exports": [
+        "ModelContextError",
+        "RequiredShard",
+        "RetainedEPStagingAdapter",
+        "Shard",
+        "WeightReceipt",
+        "annotations",
+        "asyncio",
+        "build_ep4_to_ep3_weight_plan",
+        "math",
+        "model_context_plan_to_wire",
+        "validate_weight_receipt"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError",
+            "RequiredShard",
+            "Shard",
+            "WeightReceipt",
+            "model_context_plan_to_wire",
+            "validate_weight_receipt"
+          ]
+        },
+        {
+          "module": "sllm.vllm_retained_ep",
+          "names": [
+            "build_ep4_to_ep3_weight_plan"
+          ]
+        }
+      ],
+      "path": "sllm/spot/retained_ep_adapter.py",
+      "sha256": "3151b3948837ffd9878601521319fd96ed469d5281d7ce76d97c7bd382b46a41"
+    },
+    "sllm.spot.topology_control": {
+      "exports": [
+        "ControlGroupSpec",
+        "Mapping",
+        "ModelContextError",
+        "guard_native_resize",
+        "hashlib",
+        "json",
+        "validate_prepared_control_groups"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        },
+        {
+          "module": "sllm.vllm_candidate_control_group",
+          "names": [
+            "ControlGroupSpec"
+          ]
+        }
+      ],
+      "path": "sllm/spot/topology_control.py",
+      "sha256": "d7603ed846be3f2c99f564510d73568bcc8908a800ed1a2deac5d2b22ab7c956"
+    },
+    "sllm.vllm_candidate_control_group": {
+      "exports": [
+        "CandidateCoreControlGroup",
+        "ControlGroupSpec",
+        "ModelContextError",
+        "_create_group",
+        "_destroy_group",
+        "_frozen",
+        "_request_snapshot",
+        "_transaction",
+        "copy",
+        "dataclass",
+        "guard_source_resume_with_candidate",
+        "hashlib",
+        "ipaddress",
+        "json",
+        "math",
+        "threading",
+        "timedelta"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        },
+        {
+          "module": "sllm.vllm_context_fence",
+          "names": [
+            "_request_snapshot",
+            "_transaction"
+          ]
+        },
+        {
+          "module": "sllm.vllm_frozen_weight_stage",
+          "names": [
+            "_frozen"
+          ]
+        }
+      ],
+      "path": "sllm/vllm_candidate_control_group.py",
+      "sha256": "16a9ea957b0a6faaaefe5d6fb02e57466880ac3125e7ff1839dd6202747cc81c"
+    },
+    "sllm.vllm_context_fence": {
+      "exports": [
+        "CONTROL_MARKER",
+        "CoordinatorContextFence",
+        "FENCE_ABI",
+        "ModelContextError",
+        "_geometry",
+        "_request_snapshot",
+        "_transaction",
+        "core_fence_control",
+        "core_fence_state",
+        "core_frozen",
+        "defer_core_message",
+        "guard_core_utility",
+        "hashlib",
+        "json",
+        "prepare_core_fence",
+        "prepare_core_resume"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        }
+      ],
+      "path": "sllm/vllm_context_fence.py",
+      "sha256": "9bc8c1edeec35eef8a5ec123d815032b2a249a916637bcb95366b709adcc6f05"
+    },
+    "sllm.vllm_coordinator_idle_tail": {
+      "exports": [
+        "CONTROL_MARKER",
+        "CoordinatorContextFence",
+        "CoordinatorIdleTailFence",
+        "ModelContextError",
+        "_counts",
+        "_transaction",
+        "copy",
+        "handle_idle_tail_probe"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        },
+        {
+          "module": "sllm.vllm_context_fence",
+          "names": [
+            "CONTROL_MARKER",
+            "CoordinatorContextFence",
+            "_transaction"
+          ]
+        }
+      ],
+      "path": "sllm/vllm_coordinator_idle_tail.py",
+      "sha256": "d2ac79267e2d95a6b7b186d47581daa171e07f75620f89e5515009a47d892c24"
+    },
+    "sllm.vllm_expert_remap": {
+      "exports": [
+        "Any",
+        "Mapping",
+        "_ALL_TO_ALL_COUNTERS",
+        "_ALL_TO_ALL_LOCK",
+        "_EP_RANK_RE",
+        "_FAILURE_DOMAIN_RESOURCE_PREFIX",
+        "_LAST_REMAP",
+        "_LAYER_RE",
+        "_Layer",
+        "_PHYSICAL_HOST_RESOURCE_PREFIX",
+        "_TRUTHY",
+        "_cross_node_movement",
+        "_gather_digests",
+        "_layers_for_plan",
+        "_target_ep_rank",
+        "_tensor_payload_bytes",
+        "_weight_digests",
+        "aggregate_dp_engine_hook_results",
+        "aggregate_dp_engine_moe_metadata",
+        "all_to_all_counters_enabled",
+        "annotations",
+        "dataclass",
+        "dist",
+        "get_all_to_all_counters",
+        "hashlib",
+        "last_remap_status",
+        "os",
+        "physical_host_identity",
+        "prepare_expert_remap",
+        "re",
+        "record_all_to_all_collective",
+        "record_sparse_all_to_all_transfer",
+        "remap_expert_weights",
+        "reset_all_to_all_counters",
+        "threading",
+        "time",
+        "torch"
+      ],
+      "imports": [],
+      "path": "sllm/vllm_expert_remap.py",
+      "sha256": "1d91da53d1df5ccb18169404f4bc14ec8d843b53adae123bbe22483b30e8aaa0"
+    },
+    "sllm.vllm_frozen_binding": {
+      "exports": [
+        "FROZEN_BINDING_PROBE_ABI",
+        "ModelContextError",
+        "RetainedExpertBinding",
+        "VllmEPGroupCandidate",
+        "_agree",
+        "_metadata",
+        "_transaction",
+        "make_vllm_unquantized_metadata",
+        "probe_frozen_worker_binding"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        },
+        {
+          "module": "sllm.vllm_context_fence",
+          "names": [
+            "_transaction"
+          ]
+        },
+        {
+          "module": "sllm.vllm_retained_install",
+          "names": [
+            "RetainedExpertBinding",
+            "VllmEPGroupCandidate",
+            "make_vllm_unquantized_metadata"
+          ]
+        }
+      ],
+      "path": "sllm/vllm_frozen_binding.py",
+      "sha256": "4e3f2d0e26f4702860d2b6b53526cc7f7a01d25c66530d80d25a492b676fe1b5"
+    },
+    "sllm.vllm_frozen_control_probe": {
+      "exports": [
+        "CandidateCoreControlGroup",
+        "ControlGroupSpec",
+        "ModelContextError",
+        "_frozen",
+        "frozen_control_probe",
+        "inspect_frozen_idle_tail"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        },
+        {
+          "module": "sllm.vllm_candidate_control_group",
+          "names": [
+            "CandidateCoreControlGroup",
+            "ControlGroupSpec"
+          ]
+        },
+        {
+          "module": "sllm.vllm_frozen_weight_stage",
+          "names": [
+            "_frozen",
+            "inspect_frozen_idle_tail"
+          ]
+        }
+      ],
+      "path": "sllm/vllm_frozen_control_probe.py",
+      "sha256": "5ea2e342ffe5aff92805127b7b56c5c52969f2d1d58b445b4865fe3b7cd5f4a1"
+    },
+    "sllm.vllm_frozen_moe_forward": {
+      "exports": [
+        "ATOL",
+        "ModelContextError",
+        "RTOL",
+        "RetainedExpertBinding",
+        "SCOPE",
+        "TOKENS",
+        "VllmEPGroupCandidate",
+        "_agree",
+        "_blocks",
+        "_compare",
+        "_metadata",
+        "_native_outputs",
+        "_sync",
+        "_transaction",
+        "frozen_moe_forward",
+        "make_vllm_unquantized_metadata",
+        "math",
+        "probe_frozen_worker_moe_forward",
+        "validate_forward_receipt"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        },
+        {
+          "module": "sllm.vllm_context_fence",
+          "names": [
+            "_transaction"
+          ]
+        },
+        {
+          "module": "sllm.vllm_frozen_binding",
+          "names": [
+            "_agree",
+            "_metadata"
+          ]
+        },
+        {
+          "module": "sllm.vllm_frozen_weight_stage",
+          "names": [
+            "_frozen"
+          ]
+        },
+        {
+          "module": "sllm.vllm_retained_install",
+          "names": [
+            "RetainedExpertBinding",
+            "VllmEPGroupCandidate",
+            "make_vllm_unquantized_metadata"
+          ]
+        }
+      ],
+      "path": "sllm/vllm_frozen_moe_forward.py",
+      "sha256": "d21d235632b77aab3b61ffc17027e335a06a4fbb9f858741db21e6742d1d7d49"
+    },
+    "sllm.vllm_frozen_weight_stage": {
+      "exports": [
+        "FROZEN_WEIGHT_STAGE_ABI",
+        "ModelContextError",
+        "_frozen",
+        "_identity",
+        "_transaction",
+        "abort_worker_weight_stage",
+        "core_fence_state",
+        "core_frozen",
+        "discard_frozen_worker_weights",
+        "frozen_context_weight_stage",
+        "inspect_frozen_idle_tail",
+        "pin_frozen_worker_weights",
+        "worker_inventory"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        },
+        {
+          "module": "sllm.vllm_context_fence",
+          "names": [
+            "_transaction",
+            "core_fence_state",
+            "core_frozen"
+          ]
+        },
+        {
+          "module": "sllm.vllm_frozen_control_probe",
+          "names": [
+            "frozen_control_probe"
+          ]
+        },
+        {
+          "module": "sllm.vllm_frozen_moe_forward",
+          "names": [
+            "frozen_moe_forward"
+          ]
+        },
+        {
+          "module": "sllm.vllm_model_context",
+          "names": [
+            "worker_inventory"
+          ]
+        },
+        {
+          "module": "sllm.vllm_retained_ep",
+          "names": [
+            "abort_worker_weight_stage"
+          ]
+        }
+      ],
+      "path": "sllm/vllm_frozen_weight_stage.py",
+      "sha256": "d0bad5db58973270216396319254e4c2401bc27330d11493969713ad997d97e8"
+    },
+    "sllm.vllm_model_context": {
+      "exports": [
+        "Any",
+        "ResidentShard",
+        "Shard",
+        "WorkerModelContext",
+        "allocation_identity",
+        "annotations",
+        "asdict",
+        "hashlib",
+        "os",
+        "tensor_digest",
+        "uuid",
+        "worker_inventory"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ResidentShard",
+            "Shard"
+          ]
+        }
+      ],
+      "path": "sllm/vllm_model_context.py",
+      "sha256": "73361f2c127a239fbbca1bdbf47e94af23919a50315926e7a5c493d138e445b5"
+    },
+    "sllm.vllm_retained_ep": {
+      "exports": [
+        "ModelContextError",
+        "ModelContextPlan",
+        "RequiredShard",
+        "RetainedEPWeightStager",
+        "WeightReceipt",
+        "_EXPERT",
+        "abort_worker_weight_stage",
+        "allocation_identity",
+        "annotations",
+        "asdict",
+        "build_ep4_to_ep3_weight_plan",
+        "hashlib",
+        "json",
+        "model_context_plan_from_wire",
+        "model_context_plan_to_wire",
+        "plan_model_context",
+        "prepare_worker_weight_stage",
+        "re",
+        "residents_from_runtime_inventory",
+        "stage_worker_weights",
+        "tensor_digest",
+        "validate_weight_receipt"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError",
+            "ModelContextPlan",
+            "RequiredShard",
+            "WeightReceipt",
+            "model_context_plan_from_wire",
+            "model_context_plan_to_wire",
+            "plan_model_context",
+            "residents_from_runtime_inventory",
+            "validate_weight_receipt"
+          ]
+        },
+        {
+          "module": "sllm.vllm_model_context",
+          "names": [
+            "allocation_identity",
+            "tensor_digest"
+          ]
+        }
+      ],
+      "path": "sllm/vllm_retained_ep.py",
+      "sha256": "55cae47e3e11bc4ac05500c33e0b9743fa2ed12d6631ea2fd4a9a1f18599b5ed"
+    },
+    "sllm.vllm_retained_ep_core": {
+      "exports": [
+        "ModelContextError",
+        "_idle",
+        "_require",
+        "abort_core_weight_stage",
+        "begin_core_weight_stage",
+        "prepare_core_weight_stage",
+        "stage_core_weights"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError"
+          ]
+        }
+      ],
+      "path": "sllm/vllm_retained_ep_core.py",
+      "sha256": "9916aba5110f77066611dd9e76853224e8e2ae9dc0fc0368fadd3f5c22553eff"
+    },
+    "sllm.vllm_retained_install": {
+      "exports": [
+        "ModelContextError",
+        "RetainedExpertBinding",
+        "TorchEPGroupCandidate",
+        "VllmEPGroupCandidate",
+        "make_vllm_unquantized_metadata",
+        "replace",
+        "residents_from_runtime_inventory",
+        "timedelta"
+      ],
+      "imports": [
+        {
+          "module": "sllm.spot.model_context",
+          "names": [
+            "ModelContextError",
+            "residents_from_runtime_inventory"
+          ]
+        }
+      ],
+      "path": "sllm/vllm_retained_install.py",
+      "sha256": "f621e08673408117b55dcdb3c711d2dbabf6ec8679d0a1fe8a98a06b1341f4b7"
+    },
+    "sllm.vllm_sparse_a2a": {
+      "exports": [
+        "Any",
+        "SpotServeSparsePrepareAndFinalize",
+        "_DispatchState",
+        "_payload_bytes",
+        "annotations",
+        "dataclass",
+        "dist",
+        "torch"
+      ],
+      "imports": [
+        {
+          "module": "sllm.vllm_expert_remap",
+          "names": [
+            "record_sparse_all_to_all_transfer"
+          ]
+        },
+        {
+          "module": "sllm.vllm_expert_remap",
+          "names": [
+            "record_sparse_all_to_all_transfer"
+          ]
+        }
+      ],
+      "path": "sllm/vllm_sparse_a2a.py",
+      "sha256": "5205b01974bf6bdd061bdc9b2caed3912a44a2bedef22eb187d51d9c7c4b6c8e"
+    }
+  },
+  "patch_imports": [
+    {
+      "module": "sllm.vllm_candidate_control_group",
+      "names": [
+        "guard_source_resume_with_candidate"
+      ],
+      "patch": "runtime_candidate_control_resume_guard.patch"
+    },
+    {
+      "module": "sllm.spot.context_fence_adapter",
+      "names": [
+        "fenced_add_request"
+      ],
+      "patch": "runtime_context_fence.patch"
+    },
+    {
+      "module": "sllm.vllm_context_fence",
+      "names": [
+        "CoordinatorContextFence"
+      ],
+      "patch": "runtime_context_fence.patch"
+    },
+    {
+      "module": "sllm.vllm_context_fence",
+      "names": [
+        "core_fence_control",
+        "defer_core_message"
+      ],
+      "patch": "runtime_context_fence.patch"
+    },
+    {
+      "module": "sllm.vllm_context_fence",
+      "names": [
+        "core_fence_state"
+      ],
+      "patch": "runtime_context_fence.patch"
+    },
+    {
+      "module": "sllm.vllm_context_fence",
+      "names": [
+        "guard_core_utility"
+      ],
+      "patch": "runtime_context_fence.patch"
+    },
+    {
+      "module": "sllm.vllm_context_fence",
+      "names": [
+        "prepare_core_fence"
+      ],
+      "patch": "runtime_context_fence.patch"
+    },
+    {
+      "module": "sllm.vllm_context_fence",
+      "names": [
+        "prepare_core_resume"
+      ],
+      "patch": "runtime_context_fence.patch"
+    },
+    {
+      "module": "sllm.spot.topology_control",
+      "names": [
+        "guard_native_resize"
+      ],
+      "patch": "runtime_context_resize_guard.patch"
+    },
+    {
+      "module": "sllm.spot.topology_control",
+      "names": [
+        "guard_native_resize"
+      ],
+      "patch": "runtime_context_resize_guard.patch"
+    },
+    {
+      "module": "sllm.spot.topology_control",
+      "names": [
+        "guard_native_resize"
+      ],
+      "patch": "runtime_context_resize_guard.patch"
+    },
+    {
+      "module": "sllm.vllm_coordinator_idle_tail",
+      "names": [
+        "CoordinatorIdleTailFence"
+      ],
+      "patch": "runtime_coordinator_idle_tail_probe.patch"
+    },
+    {
+      "module": "sllm.vllm_coordinator_idle_tail",
+      "names": [
+        "handle_idle_tail_probe"
+      ],
+      "patch": "runtime_coordinator_idle_tail_probe.patch"
+    },
+    {
+      "module": "sllm.vllm_frozen_binding",
+      "names": [
+        "probe_frozen_worker_binding"
+      ],
+      "patch": "runtime_frozen_binding_probe.patch"
+    },
+    {
+      "module": "sllm.vllm_frozen_weight_stage",
+      "names": [
+        "discard_frozen_worker_weights"
+      ],
+      "patch": "runtime_frozen_weight_stage.patch"
+    },
+    {
+      "module": "sllm.vllm_frozen_weight_stage",
+      "names": [
+        "frozen_context_weight_stage"
+      ],
+      "patch": "runtime_frozen_weight_stage.patch"
+    },
+    {
+      "module": "sllm.vllm_frozen_weight_stage",
+      "names": [
+        "pin_frozen_worker_weights"
+      ],
+      "patch": "runtime_frozen_weight_stage.patch"
+    },
+    {
+      "module": "sllm.vllm_model_context",
+      "names": [
+        "worker_inventory"
+      ],
+      "patch": "runtime_model_context_inventory.patch"
+    },
+    {
+      "module": "sllm.vllm_expert_remap",
+      "names": [
+        "aggregate_dp_engine_hook_results"
+      ],
+      "patch": "runtime_moe_metadata.patch"
+    },
+    {
+      "module": "sllm.vllm_expert_remap",
+      "names": [
+        "aggregate_dp_engine_hook_results"
+      ],
+      "patch": "runtime_moe_metadata.patch"
+    },
+    {
+      "module": "sllm.vllm_expert_remap",
+      "names": [
+        "aggregate_dp_engine_moe_metadata"
+      ],
+      "patch": "runtime_moe_metadata.patch"
+    },
+    {
+      "module": "sllm.vllm_expert_remap",
+      "names": [
+        "get_all_to_all_counters"
+      ],
+      "patch": "runtime_moe_metadata.patch"
+    },
+    {
+      "module": "sllm.vllm_expert_remap",
+      "names": [
+        "last_remap_status"
+      ],
+      "patch": "runtime_moe_metadata.patch"
+    },
+    {
+      "module": "sllm.vllm_expert_remap",
+      "names": [
+        "prepare_expert_remap"
+      ],
+      "patch": "runtime_moe_metadata.patch"
+    },
+    {
+      "module": "sllm.vllm_expert_remap",
+      "names": [
+        "record_all_to_all_collective"
+      ],
+      "patch": "runtime_moe_metadata.patch"
+    },
+    {
+      "module": "sllm.vllm_expert_remap",
+      "names": [
+        "record_all_to_all_collective"
+      ],
+      "patch": "runtime_moe_metadata.patch"
+    },
+    {
+      "module": "sllm.vllm_expert_remap",
+      "names": [
+        "remap_expert_weights"
+      ],
+      "patch": "runtime_moe_metadata.patch"
+    },
+    {
+      "module": "sllm.vllm_retained_ep",
+      "names": [
+        "abort_worker_weight_stage"
+      ],
+      "patch": "runtime_retained_ep_staging.patch"
+    },
+    {
+      "module": "sllm.vllm_retained_ep",
+      "names": [
+        "prepare_worker_weight_stage"
+      ],
+      "patch": "runtime_retained_ep_staging.patch"
+    },
+    {
+      "module": "sllm.vllm_retained_ep",
+      "names": [
+        "stage_worker_weights"
+      ],
+      "patch": "runtime_retained_ep_staging.patch"
+    },
+    {
+      "module": "sllm.vllm_retained_ep_core",
+      "names": [
+        "abort_core_weight_stage"
+      ],
+      "patch": "runtime_retained_ep_staging.patch"
+    },
+    {
+      "module": "sllm.vllm_retained_ep_core",
+      "names": [
+        "begin_core_weight_stage"
+      ],
+      "patch": "runtime_retained_ep_staging.patch"
+    },
+    {
+      "module": "sllm.vllm_retained_ep_core",
+      "names": [
+        "prepare_core_weight_stage"
+      ],
+      "patch": "runtime_retained_ep_staging.patch"
+    },
+    {
+      "module": "sllm.vllm_retained_ep_core",
+      "names": [
+        "stage_core_weights"
+      ],
+      "patch": "runtime_retained_ep_staging.patch"
+    },
+    {
+      "module": "sllm.vllm_sparse_a2a",
+      "names": [
+        "SpotServeSparsePrepareAndFinalize"
+      ],
+      "patch": "runtime_sparse_a2a.patch"
+    }
+  ],
+  "patch_sha256": {
+    "runtime_candidate_control_resume_guard.patch": "f1eba822c06a14b950009e3785faeaae800b93b7e900c9e162e6d565a118cde2",
+    "runtime_context_fence.patch": "1ec83d30c18104c923f6e3724fe26a5fb308ee84a0c2fef258708f385db019d9",
+    "runtime_context_resize_guard.patch": "163d9db15b89af28bfc038ddd83879c2d1e04cd14b862c5d997c6d85ae242c29",
+    "runtime_coordinator_idle_tail_probe.patch": "b2798b440100e9421a77d747a32bf4d109672a108918b0aa185c57a6e33895db",
+    "runtime_elastic_ep.patch": "3ace76a70ed875cb41b1ba5d16d9fc82d64483832617cc0ee6d11af4cc3b9b32",
+    "runtime_frozen_binding_probe.patch": "2c18a82349914c8023bf94ef255d20d56c1d8497397850a5b2e44e272c8aee7d",
+    "runtime_frozen_weight_stage.patch": "dbdfaf7cab5e6c5604aaac0d67c68288fb03d1bd852603b875c9e2c3c60b2c07",
+    "runtime_kv_metadata.patch": "bca02ee7b6233d8eb8f1527c77143fe767eae34ea13b0f6dd8736729b54c6d93",
+    "runtime_kv_restore.patch": "2517927b024434b7a7e1f7aa1a74400619f7270a383b86245ae0259aa96c80ea",
+    "runtime_model_context_inventory.patch": "0cad503a67eb870d78e34b5bc5a78aa467f9869a06965ef5b5e28875a3ee9a62",
+    "runtime_moe_metadata.patch": "507dfe33300109bd0d8422545e12e5ea1ddc55f1697bd6c6f0e7f900e1b71609",
+    "runtime_ray_dp_placement.patch": "3ad3442089f4baab598e6fd8ebd6b90803f225640c6ef47da2aa6a63999d5d0d",
+    "runtime_ray_dp_unique_names.patch": "a515a107908f107e94bdcd0dacdba775bba565798b465e70468fa6843d7d30a0",
+    "runtime_retained_ep_staging.patch": "6b679872713c7e49553b3ec2a5ac84847b9bed026707305efd0648db624687db",
+    "runtime_sparse_a2a.patch": "0b0cae049aa236ea943de0e7ec88af4e838a5a3932ed37fb268e3ee30a95dd1b",
+    "sllm_load.patch": "0d5f9e4e1ea8901538b7a75bf3ac5caa706519bc9e2bbcb91d99aa8ce022f357"
+  },
+  "pinned_vllm_commit": "275de34170654274616082721348b7edd9741d32",
+  "roots": [
+    "sllm.spot.context_fence_adapter",
+    "sllm.spot.frozen_weight_stage_adapter",
+    "sllm.spot.idle_tail_topology",
+    "sllm.spot.joint_topology_probe",
+    "sllm.spot.model_context",
+    "sllm.spot.resident_peer_plan",
+    "sllm.spot.retained_ep_adapter",
+    "sllm.spot.topology_control",
+    "sllm.vllm_candidate_control_group",
+    "sllm.vllm_context_fence",
+    "sllm.vllm_coordinator_idle_tail",
+    "sllm.vllm_expert_remap",
+    "sllm.vllm_frozen_binding",
+    "sllm.vllm_frozen_control_probe",
+    "sllm.vllm_frozen_weight_stage",
+    "sllm.vllm_model_context",
+    "sllm.vllm_retained_ep",
+    "sllm.vllm_retained_ep_core",
+    "sllm.vllm_retained_install",
+    "sllm.vllm_sparse_a2a"
+  ],
+  "schema": 1,
+  "scope": "reviewed_r12_patch_import_and_recursive_sllm_closure_not_full_Image_or_GPU_proof"
+}

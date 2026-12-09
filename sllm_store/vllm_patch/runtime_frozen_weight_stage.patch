@@ -1,0 +1,40 @@
+diff --git a/vllm/v1/worker/worker_base.py b/vllm/v1/worker/worker_base.py
+--- a/vllm/v1/worker/worker_base.py
++++ b/vllm/v1/worker/worker_base.py
+@@ -83,6 +83,18 @@
+         # Device and model state
+         self.device: torch.device | None = None
+         self.model_runner: nn.Module | None = None
++
++    def pin_frozen_context_weights(self, transaction_id, revision, snapshot_id):
++        from sllm.vllm_frozen_weight_stage import pin_frozen_worker_weights
++
++        return pin_frozen_worker_weights(
++            self, transaction_id, revision, snapshot_id)
++
++    def discard_frozen_context_weights(self, transaction_id, snapshot_id):
++        from sllm.vllm_frozen_weight_stage import discard_frozen_worker_weights
++
++        return discard_frozen_worker_weights(
++            self, transaction_id, snapshot_id)
+ 
+     def get_kv_cache_spec(self) -> dict[str, KVCacheSpec]:
+         """Get specifications for KV cache implementation."""
+diff --git a/vllm/v1/engine/core.py b/vllm/v1/engine/core.py
+--- a/vllm/v1/engine/core.py
++++ b/vllm/v1/engine/core.py
+@@ -461,6 +461,14 @@
+         if self.scheduler:
+             self.scheduler.shutdown()
+ 
++    def frozen_context_weight_stage(
++        self, transaction_id, metadata_digest, action, payload,
++    ):
++        from sllm.vllm_frozen_weight_stage import frozen_context_weight_stage
++
++        return frozen_context_weight_stage(
++            self, transaction_id, metadata_digest, action, payload)
++
+     def profile(self, is_start: bool = True):
+         self.model_executor.profile(is_start)
+ 

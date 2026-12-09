@@ -1,0 +1,38 @@
+{
+  "scope": "thin_image_and_source_handoff_preparation_not_runtime_validation",
+  "confirmed_external_gap": [
+    "CSCC project missing sllm/vllm_context_fence.py",
+    "CSCC project missing sllm/spot/context_fence_adapter.py",
+    "CSCC project missing sllm_store/vllm_patch/runtime_context_fence.patch",
+    "Subsequent user-supplied job inspect-context-hooks-20261112-110222-8077 confirms all nine checked pause/resume markers and all three supporting modules absent from the current head's resolved site-packages; workers and actual image digest remain unverified"
+  ],
+  "external_runtime_inventory": "docs/validation/context-support-head-20261112-110222.json",
+  "base_image": "192.168.110.1:30003/p26000110/spotserve-moe-ray:2.58.0-vllm0.11.2-roce-r8-dp-names",
+  "proposed_new_tag": "2.58.0-vllm0.11.2-roce-r9-context-fence",
+  "source_archive": "/work/containers/s112060021/cscc-context-fence-r9-source-20261112.tar.gz",
+  "source_archive_sha256": "5eec75bcb5b8b17f42c36b180e29ddd330355c7a2a78c1ed4a4f8ac8712b3af6",
+  "build_context_archive": "/work/containers/s112060021/cscc-context-fence-r9-build-context-20261112.tar.gz",
+  "build_context_sha256": "fa35081160ffe1ab343524ef5f51d85cc39280b96863bd4074af5b7f7dad4b88",
+  "checks": {
+    "source_archive_regular_entries": 6,
+    "build_context_regular_entries": 7,
+    "archives_contain_instruction_markdown": false,
+    "archive_gzip_and_extracted_describe_verified": true,
+    "thin_image_guard_and_pinned_source_tests_passed": 13,
+    "source_fence_cpu_ipc_gloo_tests_passed": 23,
+    "formal_gate_tests_passed": 3,
+    "r8_like_prerequisite_stack_zero_fuzz_patch_compatible": true,
+    "repeated_build_install_idempotent": true,
+    "incompatible_source_and_control_byte_conflict_rejected_before_mutation": true,
+    "elastic_patch_metadata_executable_lines_unchanged": true,
+    "old_elastic_reverse_check_preserved": true,
+    "no_pip_or_apt_binary_stack_reinstall": true
+  },
+  "actual_cscc_image_build_performed_here": false,
+  "external_build_evidence": "docs/validation/context-fence-r9-build-20261112.json",
+  "new_gpu_job_submitted_here": false,
+  "engine_pause_resume_verified": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false,
+  "next_boundary": "Build new tag without replacing r8, verify the new installed hooks and matching project modules, then validate actual EngineCore request/KV pause and resume. The GPU EngineCore canary is not included in this support-only handoff."
+}

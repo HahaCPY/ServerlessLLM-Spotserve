@@ -1,0 +1,66 @@
+{
+  "scope": "image_patch_overlap_diagnosis_and_minimal_insertion_location_fix_not_native_gpu_success",
+  "user_build_evidence": {
+    "log": "/home/undergrad2026/s112060021/.codex/attachments/089dcbfc-21ad-420c-8ed8-eadc5af957d0/Pasted text.txt",
+    "base_image_digest": "sha256:a939c50ec77b227d74c015a2a69156238fa05ca971b69f1bd627f7e9ddc94432",
+    "failed_at_utc": "2026-11-12T10:06:41Z",
+    "new_staging_apply_and_check_passed": true,
+    "context_fence_source_check_passed": true,
+    "failed_command": "/app/vllm_patch/check_patch.sh",
+    "first_error": "sllm_load.patch is incompatible with the installed vLLM",
+    "dp_name_check_reached": false
+  },
+  "diagnosis": {
+    "pinned_r9_loader_core_reverse_exit_code": 0,
+    "initial_r10_loader_core_reverse_exit_code": 1,
+    "loader_method_source_unchanged": true,
+    "cause": "The retained-stage core methods interrupted the literal adjacency between save_serverless_llm_state and collective_rpc used by the older loader patch hunk.",
+    "initial_test_gap": "Earlier individual reverse checks omitted sllm_load.patch; those results were not a complete inherited image-check pass.",
+    "runtime_loader_failure_demonstrated": false,
+    "platform_or_gpu_fault_demonstrated": false
+  },
+  "fix": {
+    "file": "sllm_store/vllm_patch/runtime_retained_ep_staging.patch",
+    "change": "Move the same four EngineCore staging methods before reset_prefix_cache, away from the old loader hunk.",
+    "patch_added_removed_lines_unchanged": true,
+    "original_engine_core_method_asts_unchanged": true,
+    "sllm_load_patch_changed": false,
+    "checker_changed": false,
+    "patch_fuzz_or_safety_guards_relaxed": false,
+    "binary_stack_or_dockerfile_changed": false
+  },
+  "validation": {
+    "combined_cpu_tests_run": 216,
+    "combined_cpu_tests_passed": 213,
+    "combined_cpu_tests_skipped": 3,
+    "skip_reasons": [
+      "Two HF CPU-forward tests require transformers",
+      "One existing test requires an external artifact"
+    ],
+    "old_loader_core_and_core_client_zero_fuzz_reverse_passed": true,
+    "duplicate_loader_forward_install_rejected": true,
+    "previous_affected_engine_worker_reverse_results_preserved": true,
+    "repeated_staging_install_byte_idempotent": true,
+    "real_cpu_gloo_regressions_passed": true,
+    "extracted_archive_source_describe_and_native_dry_run_passed": true,
+    "extracted_archive_pinned_install_and_loader_reverse_passed": true,
+    "full_inherited_check_script_executed_on_actual_r9_image_here": false
+  },
+  "artifact": {
+    "path": "/work/containers/s112060021/cscc-frozen-weight-stage-r10-build-context-20261112-r2.tar.gz",
+    "sha256": "2c85051a15f660feae4c5ba4c615d585c9e25f6c8d64a12266d2e3ae317ad1fe",
+    "bytes": 44251,
+    "regular_files": 19,
+    "only_content_changed_from_original_archive": "sllm_store/vllm_patch/runtime_retained_ep_staging.patch",
+    "instruction_markdown_included": false,
+    "root_dockerfile_unchanged": true,
+    "original_r9_and_r10_archives_unchanged": true,
+    "proposed_tag": "2.58.0-vllm0.11.2-roce-r10-frozen-stage-r2"
+  },
+  "corrected_cscc_image_build_verified": false,
+  "native_gpu_frozen_staging_verified": false,
+  "serving_resize_verified": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false,
+  "next_experiment": "One corrected CPU image build using the r2 archive; retain every inherited build check and inspect its complete output before any GPU submission."
+}

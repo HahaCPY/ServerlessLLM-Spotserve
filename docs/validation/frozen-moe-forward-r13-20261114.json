@@ -1,0 +1,101 @@
+{
+  "date": "2026-11-14",
+  "status": "local_validation_passed_build_and_native_gpu_pending",
+  "delivery_status": "deferred_user_requested_consolidated_candidate_not_the_next_build_request",
+  "scope": "tiny_loaded_MoE_blocks_on_temporary_worker_EP3_groups_then_original_EP4_resume",
+  "prior_evidence": {
+    "record": "native-joint-r12-20261114.json",
+    "user_report_sha256": "17bb0153aa6b09e2ec3397d980572bf0b6cd6d4c5092bab32342ba420d66b48b",
+    "status": "passed_tiny_native_joint_rollback_only",
+    "candidate_forward_tested": false,
+    "remaining_boundary": "r12_proved_binding_and_rollback_not_calculation_on_candidate_worker_groups"
+  },
+  "changes": [
+    "add_transaction_bound_frozen_MoE_forward_action_and_one_dedicated_worker_RPC",
+    "reuse_verified_weight_stage_and_reversible_worker_group_and_weight_bindings",
+    "run_two_loaded_tiny_Qwen_MoE_blocks_with_forced_all_expert_coverage_and_loaded_router_shared_experts",
+    "compare_candidate_outputs_at_preexisting_fixed_BF16_rtol_0.02_atol_0.002",
+    "restore_original_groups_weights_metadata_and_exact_original_shape_MoE_outputs",
+    "require_all_four_owned_receipts_before_discard_then_separate_explicit_source_resume",
+    "keep_source_fenced_and_owned_pins_on_partial_or_uncertain_failure_no_automatic_retry",
+    "digest_pin_r12_base_image_and_reject_unknown_or_partially_upgraded_installed_sources"
+  ],
+  "cpu_validation": {
+    "regression": {
+      "command": "GLOO_SOCKET_IFNAME=lo SPOTSERVE_PINNED_SOURCE_FIXTURE=/tmp/spotserve-pinned-stage.yXDTbD PYTHONPATH=.:tests/spotserve_test /tmp/spotserve-context-test.hYMK2o/bin/python -m unittest test_frozen_moe_forward test_frozen_moe_forward_image test_native_frozen_moe_forward_canary test_frozen_binding test_joint_topology_probe test_native_joint_topology_probe test_model_context_formal_gate -v",
+      "run": 55,
+      "passed": 53,
+      "skipped": 2,
+      "skip_reason": "cloudpickle_absent_in_established_CPU_environment",
+      "seconds": 20.174,
+      "exit_code": 0
+    },
+    "additional_real_helper_body_CPU_fixtures": {
+      "class": "test_frozen_moe_forward.MoeForwardBodyTests",
+      "run": 3,
+      "passed": 3,
+      "seconds": 0.044,
+      "native_vllm_kernels_executed": false
+    },
+    "serialization_in_alternate_environment": {
+      "tests": [
+        "test_native_frozen_moe_forward_canary.MoeCanaryStaticTests.test_fresh_process_serialization_keeps_r13_checker_explicit",
+        "test_native_joint_topology_probe.JointNativeSourceReportTests.test_fresh_process_worker_does_not_inherit_driver_checker_override"
+      ],
+      "run": 2,
+      "passed": 2,
+      "interpreter": "/work/containers/s112060021/Qwen3/vllm/.venv/bin/python",
+      "scope": "serialization_only_not_alternate_runtime_model_or_GPU_validation"
+    },
+    "four_process_Gloo_cases": [
+      "successful_candidate_worker_forward_and_exact_source_restore",
+      "single_rank_candidate_output_mismatch_keeps_pins_and_requires_owned_teardown",
+      "single_rank_activation_failure_no_automatic_resume_or_replay"
+    ],
+    "image_upgrade_fixtures": [
+      "exact_immutable_r12_predecessor_required",
+      "unknown_module_patch_metadata_or_symlink_rejected_without_overwrite",
+      "missing_patch_anchor_fails_before_installed_writes",
+      "idempotent_upgrade_and_readonly_check",
+      "old_worker_methods_and_all_inherited_patch_reverse_checks_preserved"
+    ]
+  },
+  "build_context": {
+    "path": "/work/containers/s112060021/cscc-frozen-moe-forward-r13-build-context-20261114-r1.tar.gz",
+    "sha256": "8c519eda83209a5e741249468690578fc0170184ebdb335ebcee421bdff36146",
+    "bytes": 72925,
+    "regular_files": 39,
+    "gzip_integrity": true,
+    "all_members_match_current_allowlisted_source": true,
+    "python_AST_checks": true,
+    "no_markdown": true,
+    "extracted_helper_describe": "bundle_validated_no_runtime_check",
+    "extracted_canary_dry_run": "dry_run_not_executed",
+    "dry_run_created_no_output_directory": true,
+    "r12_archive_unchanged": true,
+    "base_image": "192.168.110.1:30003/p26000110/spotserve-moe-ray@sha256:0611efc117a8d038693d4bcef2524fbab44aa1fbbcd7c80a33d3f24a74e78552",
+    "proposed_tag": "2.58.0-vllm0.11.2-roce-r13-frozen-moe-forward"
+  },
+  "next_native_experiment": {
+    "gpu_workers": 4,
+    "placement": "STRICT_SPREAD",
+    "model": "synthetic_CPU_generated_two_layer_twelve_expert_Qwen2_MoE_not_real_Qwen_checkpoint",
+    "runner": "/app/deploy/cscc-ray/run_native_frozen_moe_forward_canary.py",
+    "hypothesis": "staged_resident_experts_and_temporary_EP3_worker_groups_execute_loaded_MoE_blocks_correctly_and_restore_original_EP4",
+    "expected_pass_status": "passed_tiny_native_moe_blocks_rollback_only",
+    "automatic_retries": 0,
+    "on_failure": "preserve_raw_report_diagnose_first_no_tolerance_relaxation_no_blind_resubmit"
+  },
+  "limits": {
+    "image_built": false,
+    "gpu_job_submitted": false,
+    "native_MoE_block_forward_verified": false,
+    "full_target_model_forward_verified": false,
+    "target_EngineCore_serving_topology_activated": false,
+    "resize_committed": false,
+    "KV_transfer_verified": false,
+    "checkpoint_io_measured": false,
+    "production_router_planner_connected": false,
+    "formal_ready": false
+  }
+}

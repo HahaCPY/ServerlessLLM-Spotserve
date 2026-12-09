@@ -1,0 +1,50 @@
+diff --git a/vllm/v1/engine/core.py b/vllm/v1/engine/core.py
+--- a/vllm/v1/engine/core.py
++++ b/vllm/v1/engine/core.py
+@@ -502,4 +502,8 @@
+     def prepare_context_fence(self, transaction_id):
+         from sllm.vllm_context_fence import prepare_core_fence
++        from sllm.vllm_qwen4_source import enabled, prepare_source
++
++        if enabled(self):
++            return prepare_source(self, transaction_id)
+ 
+         return prepare_core_fence(self, transaction_id)
+@@ -512,6 +516,15 @@
+     def prepare_context_fence_resume(self, transaction_id):
+         from sllm.vllm_context_fence import prepare_core_resume
++        from sllm.vllm_qwen4_source import enabled, prepare_resume
++
++        if enabled(self):
++            return prepare_resume(self, transaction_id)
+ 
+         return prepare_core_resume(self, transaction_id)
++
++    def qwen4_source_control(self, action, transaction_id, payload):
++        from sllm.vllm_qwen4_source import source_control
++
++        return source_control(self, action, transaction_id, payload)
+ 
+     def execute_dummy_batch(self):
+@@ -1570,6 +1583,10 @@
+     def _spotserve_dispatch_client_request(self, request_type, request):
+         from sllm.vllm_context_fence import core_fence_control, defer_core_message
++        from sllm.vllm_qwen4_source import enabled, fence_control
+ 
+         if request_type == EngineCoreRequestType.SPOTSERVE_CONTEXT_CONTROL:
+-            core_fence_control(self, request)
++            if enabled(self):
++                fence_control(self, request)
++            else:
++                core_fence_control(self, request)
+             return
+@@ -1634,4 +1651,8 @@
+                 from sllm.vllm_context_fence import guard_core_utility
++                from sllm.vllm_qwen4_source import enabled, guard_utility
+ 
+-                guard_core_utility(self, method_name)
++                if enabled(self):
++                    guard_utility(self, method_name)
++                else:
++                    guard_core_utility(self, method_name)
+                 method = getattr(self, method_name)

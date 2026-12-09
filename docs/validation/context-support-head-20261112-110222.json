@@ -1,0 +1,62 @@
+{
+  "evidence_source": "user_supplied_cscc_job_status_and_logs",
+  "submission_id": "inspect-context-hooks-20261112-110222-8077",
+  "ray_job_status": "SUCCEEDED",
+  "persistent_report": "/home/ps2026004/ServerlessLLM-Spotserve/results/cscc_context_support_checks/inspect-context-hooks-20261112-110222-8077.json",
+  "scope": "head_source_only_not_engine_kv_or_formal_validation",
+  "hostname": "ray-session-head-v7ksj",
+  "versions": {
+    "ray": "2.58.0",
+    "vllm": "0.11.2",
+    "torch": "2.9.0+cu128"
+  },
+  "vllm_hooks": {
+    "v1/engine/__init__.py": {
+      "SPOTSERVE_CONTEXT_CONTROL": false
+    },
+    "v1/engine/core.py": {
+      "def prepare_context_fence(": false,
+      "def prepare_context_fence_resume(": false,
+      "def _spotserve_dispatch_client_request(": false,
+      "guard_core_utility(self, method_name)": false
+    },
+    "v1/engine/coordinator.py": {
+      "CoordinatorContextFence": false,
+      "context_resume=True": false
+    },
+    "v1/engine/core_client.py": {
+      "def _spotserve_add_request_unfenced_async(": false,
+      "_spotserve_context_capabilities": false
+    }
+  },
+  "sllm_files": {
+    "spot/model_context.py": {
+      "exists": false,
+      "sha256": null
+    },
+    "vllm_context_fence.py": {
+      "exists": false,
+      "sha256": null
+    },
+    "spot/context_fence_adapter.py": {
+      "exists": false,
+      "sha256": null
+    }
+  },
+  "vllm_path": "/home/ray/anaconda3/lib/python3.11/site-packages/vllm",
+  "sllm_path": "/home/ray/anaconda3/lib/python3.11/site-packages/sllm",
+  "source_status": "missing_source_support",
+  "confirmed_finding": "The current head process resolves packages without the required source pause/resume hooks or supporting modules. This is not merely a missing local shell variable or project-path observation.",
+  "not_established": [
+    "actual_image_tag_or_digest",
+    "worker_package_contents",
+    "reason_for_prior_missing_job_history",
+    "native_engine_pause_resume_correctness",
+    "native_kv_retention_or_recovery",
+    "F1_F2_formal_readiness"
+  ],
+  "engine_pause_resume_verified": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false,
+  "next_minimal_action": "Build the prepared source-only layer on the existing r8 image under a new tag, without reinstalling binary dependencies or replacing the r8 tag. Inspect the new installed hooks before any GPU EngineCore or formal experiment."
+}

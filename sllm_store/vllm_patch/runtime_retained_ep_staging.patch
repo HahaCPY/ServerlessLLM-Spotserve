@@ -1,0 +1,75 @@
+diff --git a/vllm/v1/worker/worker_base.py b/vllm/v1/worker/worker_base.py
+--- a/vllm/v1/worker/worker_base.py
++++ b/vllm/v1/worker/worker_base.py
+@@ -121,6 +121,24 @@ class WorkerBase:
+         """Load model onto target device."""
+         raise NotImplementedError
+ 
++    def prepare_retained_ep_weights(
++        self, payload, rank_owners, snapshot_id, reserve_bytes,
++    ):
++        from sllm.vllm_retained_ep import prepare_worker_weight_stage
++
++        return prepare_worker_weight_stage(
++            self, payload, rank_owners, snapshot_id, reserve_bytes)
++
++    def stage_retained_ep_weights(self, transaction_id):
++        from sllm.vllm_retained_ep import stage_worker_weights
++
++        return stage_worker_weights(self, transaction_id)
++
++    def abort_retained_ep_weights(self, transaction_id):
++        from sllm.vllm_retained_ep import abort_worker_weight_stage
++
++        return abort_worker_weight_stage(self, transaction_id)
++
+     def execute_model(
+         self, scheduler_output: SchedulerOutput
+     ) -> ModelRunnerOutput | None:
+diff --git a/vllm/v1/engine/core.py b/vllm/v1/engine/core.py
+--- a/vllm/v1/engine/core.py
++++ b/vllm/v1/engine/core.py
+@@ -480,6 +480,29 @@ class EngineCore:
+ 
+         self.model_executor.reset_mm_cache()
+ 
++    def begin_retained_ep_weight_stage(self, transaction_id):
++        from sllm.vllm_retained_ep_core import begin_core_weight_stage
++
++        return begin_core_weight_stage(self, transaction_id)
++
++    def prepare_retained_ep_weight_stage(
++        self, transaction_id, payload, rank_owners, snapshot_id, reserve_bytes,
++    ):
++        from sllm.vllm_retained_ep_core import prepare_core_weight_stage
++
++        return prepare_core_weight_stage(
++            self, transaction_id, payload, rank_owners, snapshot_id, reserve_bytes)
++
++    def stage_retained_ep_weight_stage(self, transaction_id):
++        from sllm.vllm_retained_ep_core import stage_core_weights
++
++        return stage_core_weights(self, transaction_id)
++
++    def abort_retained_ep_weight_stage(self, transaction_id):
++        from sllm.vllm_retained_ep_core import abort_core_weight_stage
++
++        return abort_core_weight_stage(self, transaction_id)
++
+     def reset_prefix_cache(self):
+         self.scheduler.reset_prefix_cache()
+ 
+@@ -1177,5 +1200,13 @@ class DPEngineCoreProc(EngineCoreProc):
+         self, request_type: EngineCoreRequestType, request: Any
+     ) -> None:
++        if getattr(self, "_spotserve_weight_stage_txn", None) is not None and (
++            request_type in (
++                EngineCoreRequestType.ADD, EngineCoreRequestType.ABORT,
++                EngineCoreRequestType.START_DP_WAVE,
++            )
++        ):
++            self._spotserve_weight_stage_deferred.append((request_type, request))
++            return
+         if request_type == EngineCoreRequestType.START_DP_WAVE:
+             new_wave, exclude_eng_index = request
+             if exclude_eng_index != self.engine_index and (

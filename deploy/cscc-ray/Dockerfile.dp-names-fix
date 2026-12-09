@@ -1,0 +1,23 @@
+ARG CSCC_R6_IMAGE=192.168.110.1:30003/p26000110/spotserve-moe-ray:2.58.0-vllm0.11.2-roce-r6
+FROM ${CSCC_R6_IMAGE}
+
+# Keep the deployed r6 Ray/CUDA/PyTorch/vLLM/RDMA environment unchanged.
+# Only patch the two colliding Ray DP placement-group names.
+USER root
+WORKDIR /app
+
+COPY sllm_store/vllm_patch/runtime_ray_dp_unique_names.patch /app/vllm_patch/runtime_ray_dp_unique_names.patch
+COPY sllm_store/vllm_patch/patch.sh /app/vllm_patch/patch.sh
+COPY sllm_store/vllm_patch/check_patch.sh /app/vllm_patch/check_patch.sh
+COPY deploy/cscc-ray/verify_image.py /app/deploy/cscc-ray/verify_image.py
+COPY deploy/cscc-ray/check_dp_placement_names.py /app/deploy/cscc-ray/check_dp_placement_names.py
+
+RUN CSCC_VLLM_PACKAGE_DIR="$(python -c 'import importlib.util; from pathlib import Path; print(Path(importlib.util.find_spec("vllm").origin).parent)')" && \
+    patch --batch --fuzz=0 --dry-run -p2 -d "$CSCC_VLLM_PACKAGE_DIR" < /app/vllm_patch/runtime_ray_dp_unique_names.patch && \
+    patch --batch --fuzz=0 -p2 -d "$CSCC_VLLM_PACKAGE_DIR" < /app/vllm_patch/runtime_ray_dp_unique_names.patch && \
+    /app/vllm_patch/check_patch.sh && \
+    python /app/deploy/cscc-ray/verify_image.py --build-time && \
+    python /app/deploy/cscc-ray/check_dp_placement_names.py
+
+USER ray
+WORKDIR /app

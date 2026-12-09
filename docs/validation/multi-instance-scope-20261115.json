@@ -1,0 +1,83 @@
+{
+  "date": "2026-11-15",
+  "status": "diagnosis_and_CPU_fail_closed_scope_regressions_passed_not_runtime_completion",
+  "target": {
+    "maximum_GPU_workers": 8,
+    "multiple_concurrent_serving_instances": true,
+    "mixed_same_host_and_cross_host_worker_placement": true,
+    "same_host_only_requirement": false,
+    "F1_and_F2_separate_runs": true,
+    "original_and_MoE_share_resident_context_semantics": true
+  },
+  "confirmed_implementation_limits": [
+    "resident_transaction_single_prepared_EP1_source_to_EP2_target_only",
+    "source_pool_equality_rejects_unaffected_instance_in_ready_pool",
+    "whole_deployment_with_two_source_instances_also_rejected_before_freeze",
+    "router_publication_replaces_whole_ready_pool_and_global_shape_templates",
+    "adapter_snapshot_uses_one_global_shape_for_all_instances",
+    "native_peer_loader_is_Granite_specific_not_Qwen_support",
+    "formal_readiness_remains_false"
+  ],
+  "minimal_diagnostic": {
+    "scope": "CPU_router_and_handle_contracts_fake_native_transport",
+    "subset_transition_rejection": "resident_router_expected_source_or_unrouted_target_missing",
+    "native_events": [],
+    "ready_pool_unchanged": true,
+    "unaffected_handle_accepts_request": true,
+    "source_admission_unchanged": true,
+    "transition_owner_not_acquired": true,
+    "full_GPU_inference_tested": false
+  },
+  "validation": {
+    "unittest": {
+      "modules": [
+        "test_resident_router_transaction",
+        "test_model_context_formal_gate",
+        "test_resident_transition_planner"
+      ],
+      "passed": 34,
+      "new_tests": 2,
+      "seconds": 0.265
+    },
+    "pytest": {
+      "modules": [
+        "test_resident_ray_binding",
+        "test_resident_request_result",
+        "test_router_state",
+        "test_vllm_deployment_adapter",
+        "test_reparallelization_executor",
+        "test_spotserve_core_validation"
+      ],
+      "passed": 124,
+      "seconds": 1.07,
+      "local_Ray_import_version": "2.56.0",
+      "GPU_visibility_disabled": true,
+      "Ray_cluster_started": false,
+      "native_transport_is_test_double": true
+    },
+    "setup_issues": [
+      "initial_inline_diagnostic_used_wrong_test_class_name_corrected_after_inspection",
+      "restricted_pytest_run_interrupted_after_asyncio_wakeup_stall",
+      "same_CPU_suite_with_local_wakeup_permission_passed_no_production_workaround"
+    ]
+  },
+  "unchanged": {
+    "production_runtime": true,
+    "formal_configs": true,
+    "output_correctness_criteria": true,
+    "image_and_immutable_archives": true
+  },
+  "smallest_remaining_native_numerical_experiment": "fixed_history_next_token_logits_not_fourth_combined_GPU_handoff_retry",
+  "cross_host_lease_evidence": {
+    "last_received_job": "cross-host-lease-worker1-20261114-233433-19415",
+    "phase": "waiting_for_one_gpu_worker",
+    "wait_timeout_s": 180,
+    "initial_live_nodes": 1,
+    "checks": {},
+    "worker_startup_root_cause_proven": false,
+    "newer_retry_result_received": false
+  },
+  "image_built": false,
+  "GPU_job_submitted": false,
+  "formal_ready": false
+}

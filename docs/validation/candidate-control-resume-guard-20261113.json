@@ -1,0 +1,100 @@
+{
+  "scope": "local_candidate_control_lifecycle_guard_not_serving_cutover_or_GPU_KV_validation",
+  "date_taipei": "2026-11-13",
+  "diagnosis": {
+    "experiment": "One local test using the actual source-fence helper and a candidate lifecycle double; no GPU or network.",
+    "test": "CandidateResumeBoundaryDiagnosis.test_unintegrated_source_resume_can_strand_an_owned_candidate",
+    "confirmed_sequence": [
+      "Freeze a source Core and prepare its independent candidate control group.",
+      "The pre-existing source-only prepare_core_resume returns resume_prepared because it does not consult the new candidate ledger.",
+      "The unchanged source-control helper resumes the original source.",
+      "Candidate discard now fails its frozen-source precondition, retaining the candidate reference and requiring reconciliation."
+    ],
+    "failed_runtime_hypothesis": "The old source-only resume contract would automatically account for the newly introduced candidate-group lifecycle.",
+    "supported_cause": "Source resume and candidate ownership had not yet been joined at the native utility boundary.",
+    "attempts": 1
+  },
+  "minimal_fix": {
+    "helper": "sllm.vllm_candidate_control_group.guard_source_resume_with_candidate",
+    "patch": "sllm_store/vllm_patch/runtime_candidate_control_resume_guard.patch",
+    "native_hook": "EngineCoreProc._handle_client_request, UTILITY prepare_context_fence_resume, after existing generic frozen-source guard and before method invocation",
+    "requires": "No candidate ledger, or a candidate owned by this exact Core with matching ledger transaction, discarded status, and no remaining group.",
+    "standby_also_requires_discard": true,
+    "unknown_outcome_retries": false,
+    "changes_to_checkpoint_loader_weight_transport_or_formal_gate": false,
+    "old_source_helper_unchanged": true,
+    "note": "The diagnosis intentionally keeps exercising the unintegrated baseline helper. Native RPCs receive the guard only when this optional patch is installed in a future verified image."
+  },
+  "validation": {
+    "new_tests": 7,
+    "focused_modules": ["test_control_group_resume_boundary", "test_candidate_control_group", "test_topology_control", "test_native_topology_boundary"],
+    "focused_run": 32,
+    "focused_passed": 32,
+    "focused_skipped": 0,
+    "focused_elapsed_seconds": 4.761,
+    "four_Core_fixture": {
+      "one_standby_candidate_blocks_all_source_resume": true,
+      "no_resume_broadcast_on_partial_prepare_ack": true,
+      "new_request_not_admitted_while_blocked": true,
+      "all_source_cores_remain_frozen": true,
+      "explicit_resume_after_verified_discard_works": true,
+      "request_delivery_after_all_resume_acks": true,
+      "scope": "Real source frontend/fence implementation with Core/transport fixtures, not native GPU decode."
+    },
+    "native_patch_fixture": {
+      "baseline": "Pinned vLLM 0.11.2 with immutable r10-r2 baseline and the existing local r11 installer, in a temporary directory.",
+      "zero_fuzz_apply": true,
+      "actual_patched_native_utility_handler_executed": true,
+      "utility_error_preserves_source_snapshot": true,
+      "discarded_candidate_allows_prepare_resume": true,
+      "only_changed_existing_Core_method": "EngineCoreProc._handle_client_request",
+      "inherited_affected_Core_patch_reverse_results_preserved": true,
+      "own_reverse_check_passed": true,
+      "duplicate_forward_application_rejected": true
+    },
+    "real_four_process_Gloo_case": {
+      "candidate_sizes": [2, 3],
+      "source_size": 4,
+      "guard_rejects_members_and_standbys_before_discard": true,
+      "guard_allows_after_discard": true,
+      "original_group_collectives_still_work": true,
+      "source_request_and_config_unchanged": true,
+      "network": "loopback_only"
+    },
+    "combined_regression": {
+      "modules": [
+        "test_model_context", "test_worker_model_context", "test_retained_ep_adapter",
+        "test_retained_ep_staging", "test_retained_ep_installation", "test_retained_context_canary",
+        "test_retained_vllm_kernel_canary", "test_context_fence", "test_context_fence_image",
+        "test_model_context_formal_gate", "test_resident_transition_planner", "test_resident_cost_semantics",
+        "test_formal_split_batches", "test_native_context_canary", "test_frozen_weight_stage",
+        "test_frozen_weight_stage_image", "test_native_frozen_weight_stage_canary", "test_frozen_binding",
+        "test_frozen_binding_image", "test_native_frozen_binding_canary", "test_native_topology_boundary",
+        "test_candidate_control_group", "test_topology_control", "test_control_group_resume_boundary"
+      ],
+      "run": 267,
+      "passed": 264,
+      "skipped": 3,
+      "elapsed_seconds": 31.593,
+      "skip_reasons": ["Two real HF CPU-forward tests require transformers.", "One numerical test requires an explicitly supplied immutable user-returned CUDA artifact."],
+      "note": "Counts reflect the current worktree's selected modules, including pre-existing work; not all differences from an earlier count were introduced by this increment."
+    },
+    "git_diff_check_passed": true
+  },
+  "source_sha256": {
+    "sllm/vllm_candidate_control_group.py": "df5cb9fae016137c14ca2b66012c7c00c13591a98ade8c4caf3f68ff42d97cf6",
+    "sllm_store/vllm_patch/runtime_candidate_control_resume_guard.patch": "f1eba822c06a14b950009e3785faeaae800b93b7e900c9e162e6d565a118cde2",
+    "tests/spotserve_test/test_candidate_control_group.py": "e821e5caf04521a69683ff56acce3e0547eed86789a659151ba8426406534405",
+    "tests/spotserve_test/test_control_group_resume_boundary.py": "6bd2ee7c4cc15b175dd41d49fab351439612f76b4f32971566119736410e30e6"
+  },
+  "immutable_r11_archive_sha256_unchanged": "65bc8f9bc1507a58c0dfc587164939a91a543b7effbdb203c93a421247a95660",
+  "remaining_boundary": "Joint worker/Core/coordinator/frontend serving activation with actual request/KV ownership and safe departure release. The guard only protects source rollback preparation; it is not a new resize implementation.",
+  "CSCC_contacted": false,
+  "GPU_jobs_submitted": 0,
+  "new_image_build_requested": false,
+  "new_archive_created": false,
+  "serving_topology_activated": false,
+  "kv_recovery_verified": false,
+  "resize_committed": false,
+  "formal_ready": false
+}

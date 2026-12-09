@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""WSL r3 preparation + guarded single submission; default is LOCAL checks only.
+
+--create-or-connect-and-submit explicitly authorizes one two-GPU/Gang Session
+preparation attempt and one r3 submission. All HTTP errors, identity changes,
+conflicts and ambiguous CLI results STOP without retry. A durable exclusive
+guard is created BEFORE the first HTTP request, never automatically removed.
+The CSCC proxy can change/create Sessions on GET; the client cannot eliminate
+platform-side races. The driver still checks the freshly observed Head ID.
+"""
+
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import ssl
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.error
+import urllib.request
+
+API = "https://api.cscc.nthu.edu.tw/api/v1/projects/P26000110/ray"
+EXPECTED_SHA = "48c7935212f42daa79a6aee092fe6550432e69e7f06ddc2de5f63ddfd0c6167b"
+REVISION = "qwen_EP2_loaded_expert_layout_probe_r3"
+IMAGE = "192.168.110.1:30003/p26000110/spotserve-moe-ray:2.58.0-vllm0.11.2-roce-r12-joint-probe"
+RESULTS = "/home/ps2026004/ServerlessLLM-Spotserve/results"
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def validate_local(archive, ray_cli, env):
+    require(env.get("RAY_ADDRESS") == API, "Jobs API address mismatch")
+    headers = json.loads(env.get("RAY_JOB_HEADERS", "{}"))
+    require(isinstance(headers, dict), "Headers must be a JSON object")
+    for key, expected in {
+        "X-CSCC-GPUs": "2", "X-CSCC-Gang": "true",
+        "X-CSCC-Queue": "rtx-5090-preemptible-queue", "X-CSCC-Image": IMAGE,
+    }.items():
+        require(headers.get(key) == expected, key + " mismatch")
+    require(any(k.lower() == "authorization" and v for k, v in headers.items()),
+            "Existing authorization missing; do not reset the key")
+    ca = env.get("REQUESTS_CA_BUNDLE", "")
+    require(ca and Path(ca).is_file() and env.get("SSL_CERT_FILE") == ca,
+            "CA paths missing or inconsistent")
+    ssl.create_default_context(cafile=ca)
+    require(Path(ray_cli).is_file(), "Existing Ray CLI venv missing")
+    version = subprocess.run([str(ray_cli), "--version"], env=env,
+                             capture_output=True, text=True, timeout=30)
+    require(version.returncode == 0 and version.stdout.strip() == "ray, version 2.58.0",
+            "Ray CLI must be 2.58.0")
+    require(hashlib.sha256(Path(archive).read_bytes()).hexdigest() == EXPECTED_SHA,
+            "r3 archive SHA mismatch")
+    with tarfile.open(archive) as tf:
+        members = tf.getmembers()
+        require(len(members) == 16 and len({m.name for m in members}) == 16
+                and all(m.isfile() and Path(m.name).name == m.name for m in members),
+                "Unsafe or unexpected archive members")
+        files = {m.name: tf.extractfile(m).read() for m in members}
+    manifest = json.loads(files["payload-manifest.json"])
+    require(manifest.get("revision") == REVISION
+            and manifest.get("entrypoint") == "run_qwen_ep2_layout_probe.py"
+            and manifest.get("maximum_GPU_demand") == 2
+            and manifest.get("maximum_engine_loads") == 1
+            and manifest.get("pg_ready_timeout_s") == 600
+            and manifest.get("worker_registration_default_max_wait_s") is None
+            and manifest.get("automatic_retry") is False
+            and manifest.get("formal_ready") is False
+            and manifest.get("backend_guard_revision") == "cuda_non_rocm_nullable_aiter_v1",
+            "r3 manifest policy mismatch")
+    require(set(files) == set(manifest["sha256"]) | {"payload-manifest.json"},
+            "Manifest file list mismatch")
+    for name, expected in manifest["sha256"].items():
+        require(hashlib.sha256(files[name]).hexdigest() == expected, "Payload mismatch: " + name)
+    print("LOCAL_R3_CHECKS: OK", flush=True)
+    return files, headers
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def make_get(headers, env):
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPSHandler(context=ssl.create_default_context(
+            cafile=env["REQUESTS_CA_BUNDLE"])), NoRedirect())
+
+    def get(path):
+        with opener.open(urllib.request.Request(API + path, headers=headers),
+                         timeout=120 if path == "/api/version" else 30) as response:
+            print(path, "HTTP", response.status, flush=True)
+            return json.load(response)
+    return get
+
+
+def state_rows(payload):
+    require(payload.get("result") is True, "State API failed")
+    data = payload["data"]["result"]
+    rows = data["result"]
+    require(isinstance(rows, list) and not data.get("partial_failure_warning")
+            and not data.get("warnings") and data.get("total") == len(rows),
+            "Partial or truncated State API result")
+    return rows
+
+
+def preflight(get):
+    first = get("/api/version")
+    session = first.get("session_name")
+    print("CURRENT_SESSION:", session, flush=True)
+    require(isinstance(session, str) and session and first.get("ray_version") == "2.58.0",
+            "Missing Session identity or wrong Ray version")
+    jobs = get("/api/jobs/")
+    require(isinstance(jobs, list), "Invalid Jobs response")
+    active_jobs = [dict(submission_id=j.get("submission_id"), status=j.get("status"))
+                   for j in jobs if j.get("status") not in ("SUCCEEDED", "FAILED", "STOPPED")]
+    print("ACTIVE_JOBS:", active_jobs, flush=True)
+    require(not active_jobs, "Active/unknown Job present")
+    nodes = state_rows(get("/api/v0/nodes?detail=true&limit=100&timeout=10"))
+    pgs = state_rows(get("/api/v0/placement_groups?detail=true&limit=100&timeout=10"))
+    active_pgs = [dict(id=p.get("placement_group_id"), state=p.get("state"))
+                  for p in pgs if p.get("state") != "REMOVED"]
+    print("ACTIVE_PGS:", active_pgs, flush=True)
+    require(not active_pgs, "Active/unknown PG present")
+    alive = [n for n in nodes if n.get("state") == "ALIVE"]
+    heads = [n for n in alive if n.get("is_head_node") is True]
+    require(len(heads) == 1 and heads[0].get("node_id"), "Unique ALIVE Head required")
+    require(float(heads[0].get("resources_total", {}).get("GPU", 0)) == 0, "Unexpected Head GPU")
+    gpu_nodes = [n for n in alive if float(n.get("resources_total", {}).get("GPU", 0)) > 0]
+    require(len(gpu_nodes) <= 2 and all(n.get("is_head_node") is False
+            and n.get("node_id") and float(n["resources_total"].get("GPU", 0)) == 1
+            and float(n["resources_total"].get("CPU", 0)) >= 1 for n in gpu_nodes)
+            and len({n["node_id"] for n in gpu_nodes}) == len(gpu_nodes),
+            "Worker resources must be distinct CPU1/GPU1 nodes, maximum two")
+    print("HEAD_NODE_ID:", heads[0]["node_id"], flush=True)
+    print("ELIGIBLE_GPU_WORKERS:", len(gpu_nodes), flush=True)
+    print("WORKER_CPU_TOTALS:", [n["resources_total"]["CPU"] for n in gpu_nodes], flush=True)
+    last = get("/api/version")
+    print("FINAL_SESSION:", last.get("session_name"), flush=True)
+    require(last.get("session_name") == session and last.get("ray_version") == "2.58.0",
+            "Session changed during preflight; STOP, no submission")
+    return dict(session=session, head_node_id=heads[0]["node_id"],
+                worker_node_ids=[n["node_id"] for n in gpu_nodes])
+
+
+def submit_once(archive, ray_cli, env, state_root, *, get=None):
+    guard = Path(state_root) / ("layout-r3-" + EXPECTED_SHA[:16])
+    require(not guard.exists(), "Preparation/submission guard exists; DO NOT retry: " + str(guard))
+    files, headers = validate_local(archive, ray_cli, env)
+    workdir = Path(tempfile.mkdtemp(prefix="qwen-layout-r3-"))
+    for name, data in files.items():
+        (workdir / name).write_bytes(data)
+    guard.parent.mkdir(parents=True, exist_ok=True)
+    guard.mkdir(mode=0o700)  # Exclusive BEFORE any potentially Session-creating HTTP.
+    job = "qwen-ep2-layout-r3-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    job += "-" + str(secrets.randbelow(32768))
+    output = RESULTS + "/" + job
+    record_path = guard / "submission.json"
+    record = dict(job_id=job, result_dir=output, archive_sha256=EXPECTED_SHA,
+        workdir=str(workdir), approved_scope="one_GPU2_Gang_preparation_and_one_r3_Job",
+        status="preparation_attempt_recorded", cli_submit_started=False)
+    def save():
+        record_path.write_text(json.dumps(record, indent=2) + "\n")
+    save()
+    print("RESERVED_JOB_ID:", job, "\nRECORD:", record_path, flush=True)
+    print("The reserved ID is NOT proof that a Job exists.", flush=True)
+    try:
+        identity = preflight(get if get is not None else make_get(headers, env))
+        record.update(identity)
+        command = [str(ray_cli), "job", "submit", "--address", API, "--submission-id", job,
+            "--working-dir", str(workdir), "--no-wait", "--", "python", "-u",
+            "run_qwen_ep2_layout_probe.py", "--model", "/home/ps2026004/models/Qwen1.5-MoE-A2.7B-Chat",
+            "--metadata-report", RESULTS + "/qwen-preflight.CFUsyx/metadata/report.json",
+            "--output-dir", output, "--expected-head-node-id", identity["head_node_id"],
+            "--layer", "0", "--gpu-wait-timeout-s", "600"]
+        record.update(command=command, status="submission_attempt_recorded_outcome_not_yet_known",
+                      cli_submit_started=True)
+        save()
+        print("JOB_ID:", job, "\nRESULT_DIR:", output, flush=True)
+        for action in ("status", "logs", "stop"):
+            print("ray job", action, "--address", API, job, flush=True)
+        result = subprocess.run(command, env=env, check=False)  # ONE invocation, no retry.
+    except BaseException as exc:
+        record.update(status=("submission_outcome_unknown" if record["cli_submit_started"]
+                              else "preflight_failed_no_CLI_submit_attempt"),
+                      failure_type=type(exc).__name__)
+        save()
+        print("STOP: retain record; no automatic retry or Session rebuild", flush=True)
+        if record["cli_submit_started"]:
+            print("Submission may have reached server; inspect this JOB_ID.", flush=True)
+        else:
+            print("NO_CLI_JOB_SUBMIT_ATTEMPT; Session preparation may already have occurred.", flush=True)
+        raise
+    record.update(submit_command_exit=result.returncode,
+        status="CLI_acknowledged_submission" if result.returncode == 0 else "submission_outcome_needs_review")
+    save()
+    print("SUBMIT_COMMAND_EXIT:", result.returncode, flush=True)
+    if result.returncode:
+        print("STOP: retain guard; check this JOB_ID, never automatically resubmit", flush=True)
+    return result.returncode
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", type=Path, default=Path(
+        "/mnt/c/Users/USER/Downloads/qwen-real-ep2-layout-probe-20261128-r3.tar.gz"))
+    parser.add_argument("--create-or-connect-and-submit", action="store_true",
+                        help="Explicitly approve one two-GPU/Gang preparation + one r3 Job")
+    args = parser.parse_args(argv)
+    os.umask(0o077)
+    env = dict(os.environ)
+    ray_cli = Path.home() / ".venvs/cscc-ray-client/bin/ray"
+    try:
+        if not args.create_or_connect_and_submit:
+            validate_local(args.archive, ray_cli, env)
+            print("NO_HTTP_REQUEST; NO_SESSION_CREATED; NO_JOB_SUBMITTED")
+            return 0
+        return submit_once(args.archive, ray_cli, env,
+            Path.home() / ".local/state/cscc-qwen-layout")
+    except urllib.error.HTTPError as exc:
+        print("HTTP_ERROR:", exc.code)
+        print("RESPONSE:", exc.read().decode("utf-8", errors="replace"))
+    except Exception as exc:
+        print("STOP:", type(exc).__name__, str(exc))
+    except KeyboardInterrupt:
+        print("STOP: user interrupted; if JOB_ID was printed, inspect it before any further action")
+    print("NO_AUTOMATIC_RETRY; DO_NOT_REBUILD_SESSION_OR_DELETE_SUBMISSION_GUARD")
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+

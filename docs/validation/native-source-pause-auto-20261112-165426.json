@@ -1,0 +1,32 @@
+{
+  "evidence_source": "user_reported_terminal_status_and_readonly_persistent_report_verifier",
+  "submission_id": "native-source-pause-auto-4gpu-20261112-165426-15290",
+  "state_file": "/home/ps2026004/ServerlessLLM-Spotserve/results/native_source_pause_auto_20261112-165426-15290/native-context-state.json",
+  "scope": "tiny_native_dp4_source_pause_and_same_source_resume_only",
+  "status": "passed_tiny_native_source_pause_only",
+  "runner_sha256": "ce56b132f13bee751091dd8bef7fbc041388bbfc62ebe380311801aab349fb0c",
+  "reported_checks": {
+    "passed": true,
+    "corrected_runner": true,
+    "four_worker_nodes": true,
+    "four_distinct_gpus": true,
+    "four_frozen_cores": true,
+    "exact_256_token_match": true,
+    "source_metadata_stable": true,
+    "new_admission_blocked": true,
+    "admission_reopened": true,
+    "no_reported_cleanup_errors": true
+  },
+  "all_reported_checks_passed": true,
+  "raw_state_and_token_arrays_received_here": false,
+  "independent_resource_census_performed": false,
+  "engine_pause_resume_verified": true,
+  "engine_pause_resume_scope": "synthetic_tiny_qwen2_moe_sync_eager_internal_dp4_greedy_same_source_only",
+  "native_kv_tensor_bytes_verified": false,
+  "kv_recovery_verified": false,
+  "resize_committed": false,
+  "full_qwen_checkpoint_tested": false,
+  "updated_planner_tested": false,
+  "formal_ready": false,
+  "next_boundary": "Transaction-scoped frozen-source weight staging/discard integration, keeping legacy idle-only and generic utility safety guards; no native serving resize or target-owned KV acknowledgement is authorized by this evidence"
+}

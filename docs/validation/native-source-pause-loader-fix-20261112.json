@@ -1,0 +1,71 @@
+{
+  "scope": "diagnostic_runner_checkpoint_discovery_fix_not_native_pause_or_formal_success",
+  "external_evidence": {
+    "source": "user_supplied_ray_job_status_and_failure_log_tail",
+    "submission_id": "native-source-pause-4gpu-20261112-155031-12304",
+    "job_status": "FAILED",
+    "runner_status": "blocked",
+    "old_runner_sha256": "51c3f43825615bd7517e2e3a89dbf8282bd957783ccd75f485a3e2cd69df6ed8",
+    "result_file": "/home/ps2026004/ServerlessLLM-Spotserve/results/native_source_pause_20261112-155031-12304/native-context-state.json",
+    "first_explicit_exception_in_supplied_tail": "RuntimeError: Cannot find any model weights with the generated tiny-model directory",
+    "failing_method": "vllm.model_executor.model_loader.default_loader.DefaultModelLoader._prepare_weights",
+    "worker_ip": "10.245.1.200",
+    "reservation_stage_passed_inferred_from_runner_control_flow": true,
+    "complete_state_report_received": false,
+    "selected_state_report_received": true,
+    "reported_phase": "native_engine_startup",
+    "verified_worker_count": 4,
+    "checkpoint_cpu_validation": {
+      "strict_state_dict": true,
+      "finite_cpu_logits": true,
+      "logits_shape": [1, 4, 512],
+      "gpu_inference_verified": false
+    },
+    "runner_reported_cleanup_errors": [],
+    "cleanup_status_verified": true,
+    "cleanup_verification_scope": "runner_report_only_not_independent_resource_census"
+  },
+  "supported_cause": {
+    "generated_weight_file": "pytorch_model.bin",
+    "old_engine_load_format": "pt",
+    "vllm_0112_pt_search_patterns": ["*.pt"],
+    "vllm_0112_auto_search_patterns": ["*.safetensors", "*.bin", "*.pt"],
+    "explanation": "Explicit pt discovery does not select the generated bin checkpoint; CPU torch.load and HF validation did not test this discovery step",
+    "cpu_failure_reproduced_before_fix": true
+  },
+  "minimal_change": {
+    "runner": "deploy/cscc-ray/run_native_context_fence_canary.py",
+    "new_runner_sha256": "ce56b132f13bee751091dd8bef7fbc041388bbfc62ebe380311801aab349fb0c",
+    "engine_load_format": "auto",
+    "model_tensors_or_generation_changed": false,
+    "timeout_changed": false,
+    "pause_resume_protocol_changed": false,
+    "image_or_installed_package_changed": false,
+    "immutable_r9_bundles_overwritten": false
+  },
+  "regression": {
+    "new_loader_tests": 2,
+    "method": "Execute AST-extracted original vLLM 0.11.2 discovery and filter functions on an actual generated CPU checkpoint; select load_format from the runner's actual AsyncEngineArgs call",
+    "native_canary_tests_run": 20,
+    "combined_tests_run": 36,
+    "combined_tests_passed": 35,
+    "combined_tests_skipped": 1,
+    "skip_reason": "CPU transformers unavailable; remote strict HF checkpoint validation remains before GPU reservation",
+    "combined_suites": ["test_native_context_canary", "test_context_fence_image", "test_model_context_formal_gate"],
+    "dry_run_passed": true,
+    "diff_whitespace_check_passed": true,
+    "source_urls": {
+      "default_loader.py": "https://raw.githubusercontent.com/vllm-project/vllm/v0.11.2/vllm/model_executor/model_loader/default_loader.py",
+      "weight_utils.py": "https://raw.githubusercontent.com/vllm-project/vllm/v0.11.2/vllm/model_executor/model_loader/weight_utils.py"
+    },
+    "fixture_sha256": {
+      "default_loader.py": "44fe35e8c4a661f6b53c51c34c635fd1fa5f32233e56ee1234c60e46bce25a52",
+      "weight_utils.py": "867b56ab53beefa6741be59a4d00c2a9c63a6ef69ec3c38082a68aabe47eed65"
+    }
+  },
+  "corrected_runner_executed_on_cscc": false,
+  "engine_pause_resume_verified": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false,
+  "next_boundary": "The selected persistent report confirms four verified workers, strict finite HF CPU validation and no reported cleanup errors; perform at most one controlled run of the corrected runner, without rebuilding r9 or retrying the old runner"
+}

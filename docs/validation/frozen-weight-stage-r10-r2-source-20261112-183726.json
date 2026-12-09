@@ -1,0 +1,42 @@
+{
+  "evidence_source": "user_returned_ray_job_status_and_complete_source_check_stdout",
+  "attachment": "/home/undergrad2026/s112060021/.codex/attachments/85b51128-c88c-41d0-aaba-9ecf86a97935/Pasted text.txt",
+  "submission_id": "inspect-r10-r2-20261112-183726-2790",
+  "job_status": "SUCCEEDED",
+  "scope": "head_installed_source_and_import_checks_only_not_native_gpu_or_resize_success",
+  "status": "frozen_weight_stage_source_present_runtime_unverified",
+  "all_source_checks_passed": true,
+  "versions": {
+    "ray": "2.58.0",
+    "vllm": "0.11.2",
+    "torch": "2.9.0+cu128"
+  },
+  "verification_against_immutable_archive": {
+    "archive": "/work/containers/s112060021/cscc-frozen-weight-stage-r10-build-context-20261112-r2.tar.gz",
+    "sha256": "2c85051a15f660feae4c5ba4c615d585c9e25f6c8d64a12266d2e3ae317ad1fe",
+    "reported_source_files_compared": 14,
+    "all_source_hashes_match_archive_contents": true,
+    "corrected_staging_patch_sha256": "6b679872713c7e49553b3ec2a5ac84847b9bed026707305efd0648db624687db",
+    "installed_engine_core_sha256": "c3099719ade5f08ccaa91c1eb7397d01f88aa869418b96d63bb6ed52352ffeff"
+  },
+  "gpu_worker_sources_checked_by_this_job": false,
+  "native_gpu_frozen_staging_verified": false,
+  "image_digest_independently_verified": false,
+  "complete_corrected_build_log_received": false,
+  "serving_resize_verified": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false,
+  "next_experiment": {
+    "entrypoint": "/app/deploy/cscc-ray/run_native_frozen_weight_stage_canary.py",
+    "composition_runner_sha256": "31f0de0b58849288793342eb33ad5a28ca4fe60875a7b115abfcc46d8cd641a3",
+    "base_runner_sha256": "ce56b132f13bee751091dd8bef7fbc041388bbfc62ebe380311801aab349fb0c",
+    "gpu_workers": 4,
+    "scope": "tiny_native_pause_stage_discard_and_same_EP4_source_continuation_only",
+    "hypothesis": "The dedicated transaction/digest-bound staging RPC composes with a verified frozen source containing an unfinished request, discards only owned scratch/pins and preserves exact source continuation.",
+    "material_difference_from_passed_r9_pause_test": "Adds real weight inventory, candidate EP3 scratch transfers, receipt verification and owned discard while requests remain frozen; never installs or activates EP3.",
+    "gpu_wait_timeout_s": 600,
+    "startup_timeout_s": 600,
+    "inference_timeout_s": 180,
+    "submitted_by_this_agent": false
+  }
+}

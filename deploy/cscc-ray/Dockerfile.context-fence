@@ -1,0 +1,25 @@
+ARG CSCC_R8_IMAGE=192.168.110.1:30003/p26000110/spotserve-moe-ray:2.58.0-vllm0.11.2-roce-r8-dp-names
+FROM ${CSCC_R8_IMAGE}
+
+# Add source-only EngineCore pause hooks; retain the tested r8 binary stack.
+# This does NOT enable resize/KV recovery/formal readiness.
+USER root
+WORKDIR /app
+
+COPY sllm/spot/model_context.py /opt/spotserve-context-fence/sllm/spot/model_context.py
+COPY sllm/vllm_context_fence.py /opt/spotserve-context-fence/sllm/vllm_context_fence.py
+COPY sllm/spot/context_fence_adapter.py /opt/spotserve-context-fence/sllm/spot/context_fence_adapter.py
+COPY sllm_store/vllm_patch/runtime_context_fence.patch /opt/spotserve-context-fence/sllm_store/vllm_patch/runtime_context_fence.patch
+COPY sllm_store/vllm_patch/runtime_elastic_ep.patch /opt/spotserve-context-fence/sllm_store/vllm_patch/runtime_elastic_ep.patch
+COPY deploy/cscc-ray/context_fence_image.py /app/deploy/cscc-ray/context_fence_image.py
+
+ENV SPOTSERVE_CONTEXT_FENCE_SOURCES=/opt/spotserve-context-fence
+
+RUN SPOTSERVE_CONTEXT_FENCE_IMAGE_BUILD=1 python /app/deploy/cscc-ray/context_fence_image.py --apply && \
+    python /app/deploy/cscc-ray/context_fence_image.py --check && \
+    /app/vllm_patch/check_patch.sh && \
+    python /app/deploy/cscc-ray/check_dp_placement_names.py
+
+USER ray
+WORKDIR /app
+RUN python /app/deploy/cscc-ray/context_fence_image.py --check

@@ -179,6 +179,8 @@ def make_replanning_event(
         "node_id": node_id,
         "instance_id": instance_id,
         "action": decision.get("action"),
+        "transition_capacity_mode": decision.get("transition_capacity_mode"),
+        "transition_feasibility": decision.get("transition_feasibility", {}),
         "available_gpus": availability.get("available_gpus", 0),
         "unavailable_gpus": availability.get("unavailable_gpus", 0),
         "candidate_count": decision.get("candidate_count", 0),

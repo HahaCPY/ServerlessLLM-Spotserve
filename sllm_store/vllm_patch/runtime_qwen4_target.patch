@@ -1,0 +1,24 @@
+diff --git a/vllm/v1/engine/core.py b/vllm/v1/engine/core.py
+--- a/vllm/v1/engine/core.py
++++ b/vllm/v1/engine/core.py
+@@ -525,6 +525,11 @@
+         from sllm.vllm_qwen4_source import source_control
+ 
+         return source_control(self, action, transaction_id, payload)
+ 
++    def qwen4_target_control(self, action, transaction_id, payload):
++        from sllm.vllm_qwen4_target import target_control
++
++        return target_control(self, action, transaction_id, payload)
++
+     def execute_dummy_batch(self):
+         self.model_executor.execute_dummy_batch()
+@@ -1653,5 +1658,8 @@
+                 from sllm.vllm_context_fence import guard_core_utility
+                 from sllm.vllm_qwen4_source import enabled, guard_utility
++                from sllm.vllm_qwen4_target import guard_utility as guard_target_utility
++
++                guard_target_utility(self, method_name)
+ 
+                 if enabled(self):
+                     guard_utility(self, method_name)

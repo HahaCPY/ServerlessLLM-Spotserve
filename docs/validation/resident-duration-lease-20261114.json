@@ -1,0 +1,98 @@
+{
+  "date": "2026-11-14",
+  "status": "ABI2_CPU_contracts_passed_cross_host_Ray_canary_pending",
+  "diagnosis_before_changes": {
+    "supported_cause": "ABI1_compared_foreign_absolute_monotonic_deadlines_across_unproven_clock_origins",
+    "prior_two_clock_reproduction": "resident-ray-binding-20261114.json",
+    "prior_same_domain_guard_was_cross_host_fix": false,
+    "previous_CSCC_failures_attributed_to_this_cause": false
+  },
+  "protocol": {
+    "native_ABI": 2,
+    "name": "source_owned_duration_v2",
+    "maximum_lease_seconds": 30,
+    "wire_absolute_monotonic_deadlines_allowed": false,
+    "source_local_lease": "starts_before_native_pin_and_export_only_source_compares_before_release_authorization",
+    "target_local_timeout": "starts_at_native_admission_checked_during_receive_and_before_commit",
+    "controller_budget": "starts_before_freeze_RPC_clamped_to_original_notice_deadline_not_restarted_on_reply",
+    "polling_or_duplicate_renewal": false,
+    "expiry_automatically_releases_resources": false,
+    "missing_or_legacy_capability": "rejected_before_source_freeze",
+    "legacy_absolute_or_mixed_descriptor": "rejected",
+    "receipt_identity_commit_and_target_owned_ACK_checks_relaxed": false
+  },
+  "validation": {
+    "unittest": {
+      "command": "PYTHONPATH=.:tests/spotserve_test /tmp/spotserve-context-test.hYMK2o/bin/python -m unittest test_cross_host_lease_canary test_resident_lease test_resident_source_release test_resident_router_transaction test_resident_handoff_ack_boundary test_resident_handoff_adapter test_joining_handoff test_nixl_handoff test_model_context test_model_context_formal_gate test_resident_transition_planner -q",
+      "passed": 115,
+      "seconds": 1.003,
+      "exit_code": 0,
+      "cross_host_canary_tests": 11,
+      "clock_faults": [
+        "source_and_target_origins_separated_by_millions_of_seconds",
+        "expired_source_blocks_authorization_despite_fresh_target_timer",
+        "delayed_export_reply_consumes_controller_budget",
+        "target_receive_and_commit_expiry_keep_uncertain_state_held",
+        "slow_export_expiry_keeps_source_pin_and_request",
+        "invalid_duration_rejected_before_pin",
+        "status_poll_and_duplicate_do_not_renew"
+      ],
+      "native_Core_and_Ray_transport": "CPU_doubles_not_real_runtime"
+    },
+    "pytest": {
+      "command": "CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 PYTHONPATH=.:tests/spotserve_test /work/containers/s112060021/Qwen3/vllm/.venv/bin/python -m pytest tests/spotserve_test/test_resident_ray_binding.py tests/spotserve_test/test_resident_request_result.py tests/spotserve_test/test_router_state.py tests/spotserve_test/test_vllm_deployment_adapter.py tests/spotserve_test/test_reparallelization_executor.py tests/spotserve_test/test_spotserve_core_validation.py -q",
+      "passed": 124,
+      "seconds": 1.07,
+      "exit_code": 0,
+      "GPUs_hidden": true,
+      "Ray_cluster_started": false,
+      "real_native_process_termination_verified": false,
+      "local_Ray_version": "2.56.0",
+      "CSCC_Ray_2_58_runtime_verified": false
+    },
+    "manifest_fault": {
+      "initial_result": "missing_manifest_raised_before_report_error_handler_and_no_blocked_record_was_written",
+      "supported_cause": "payload_verification_outside_protected_report_lifecycle",
+      "correction": "verify_inside_try_write_blocked_payload_verification_state_before_any_Ray_import_or_connection",
+      "final_result": "missing_manifest_and_corrupt_hash_tests_passed_no_cluster_connection"
+    },
+    "sandbox_operator_issue": "first_combined_unittest_run_interrupted_due_to_previously_confirmed_asyncio_thread_socket_wakeup_restriction_final_run_allowed_local_wakeup_only",
+    "git_diff_check": "passed"
+  },
+  "Ray_diagnostic_handoff": {
+    "archive": "/work/containers/s112060021/resident-cross-host-lease-20261114-r1.tar.gz",
+    "sha256": "3a28cc2b2c39fff8424d36bf1d66e988b607d9cf42ec6cbf5b7331f5e4c17331",
+    "source_sha256": {
+      "run_cross_host_lease_canary.py": "33158c944791c122870d5175e7d5462104005483eff1e74c2838400ae0e86d72",
+      "lease_protocol.py": "f0cdd5800e6347e6b3c6d9298b6c8508edcc61fa45da59fbc0753e681a502dc4"
+    },
+    "helper_is_byte_identical_to_production": true,
+    "scope": "tiny_duration_control_records_only_no_native_KV_weights_or_inference",
+    "actor_resources": {"CPU": 0, "GPU": 0},
+    "node_selection": "already_live_Ray_nodes_hard_affinity_no_placement_group_or_autoscale_request",
+    "cross_host_evidence_required": "distinct_kernel_boot_ids_not_just_distinct_Ray_node_ids",
+    "Kubernetes_node_names_verified": false,
+    "cleanup": "kill_only_owned_canary_actors_no_cluster_stop_no_production_source_retirement_claim",
+    "real_Ray_canary_submitted": false,
+    "real_cross_host_result": "pending_user_CSCC_submission"
+  },
+  "legacy_diagnostic": {
+    "path": "scripts/check_granite_nixl_handoff.py",
+    "ABI": 1,
+    "status": "not_migrated_rejects_ABI2_before_freeze_do_not_use_for_new_protocol"
+  },
+  "remaining": [
+    "real_cross_kernel_control_canary_then_combined_native_cross_host_handoff_validation",
+    "actual_Ray_actor_retirement_and_scheduler_reservation_release_ACK",
+    "Qwen_peer_weights_and_combined_CSCC_native_hooks",
+    "prior_three_attempt_native_Granite_cross_shape_exact_token_mismatch_not_retried",
+    "automatic_planner_invocation_and_general_multi_request_instance_resize",
+    "native_KV_preemption_correctness_then_separate_F1_and_F2"
+  ],
+  "r12_archive_sha256_unchanged": "a7c810186e6706966e9b80e6774df89939264e95a89ab724d4a5ec6871d01a72",
+  "r13_archive_sha256_unchanged": "8c519eda83209a5e741249468690578fc0170184ebdb335ebcee421bdff36146",
+  "image_built": false,
+  "GPU_job_submitted": false,
+  "formal_ready": false,
+  "r13_build_handoff_deferred": true
+}

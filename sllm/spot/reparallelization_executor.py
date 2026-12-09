@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Optional
 
 from .reparallelization import ParallelPlan
+from .model_context import ModelContextError
 
 
 MaybeAsync = Callable[..., Any]
@@ -56,6 +57,10 @@ class ReparallelizationExecutor:
     # Failure cleans up only the newly created target before traffic switches.
     verify_runtime: Optional[MaybeAsync] = None
     last_transition: Optional[dict[str, Any]] = None
+    # A native-KV path or an existing source actor is not model-weight reuse.
+    # Keep legacy recreate controls available, but never silently execute them
+    # for a treatment that requires resident model-context migration.
+    require_model_context_reuse: bool = False
 
     def resolved_transition_mode(self) -> str:
         mode = self.transition_mode or (
@@ -80,6 +85,11 @@ class ReparallelizationExecutor:
         return mode
 
     async def apply(self, plan: ParallelPlan) -> Any:
+        if self.require_model_context_reuse:
+            raise ModelContextError(
+                "model_context_transport_not_connected:"
+                "actor_recreate_is_not_resident_weight_migration"
+            )
         mode = self.resolved_transition_mode()
         self.last_transition = {
             "status": "started",

@@ -1,0 +1,106 @@
+{
+  "scope": "local_idle_tail_source_preflight_and_frontend_binding_rollback_not_serving_shrink",
+  "date_taipei": "2026-11-13",
+  "diagnosis_before_implementation": {
+    "tests_run": 2,
+    "tests_passed": 2,
+    "elapsed_seconds": 0.008,
+    "confirmed_findings": [
+      "The actual source snapshot digest and empty request list remain unchanged after actual defer_core_message queues ADD and ABORT on the idle tail Core. The existing request snapshot alone is not an idle-tail proof.",
+      "The pinned native DPLB get_core_engine_for_request method can select the lowest-load fourth rank from old lb_engines after core_engines is shortened to three, raising IndexError even when that tail is idle."
+    ],
+    "supported_minimal_change": "Observe deferred inputs and source/frontend request ownership on all four old Cores before preparing synchronized frontend membership/load/routing metadata. Do not invoke legacy resize or infer a KV handoff from group creation."
+  },
+  "implementation": {
+    "Core_action": "frozen_context_weight_stage(..., inspect_idle_tail, {target_size: 2 or 3})",
+    "Core_entrypoint": "The existing native frozen utility wrapper reaches the updated Python helper; no additional vLLM patch was introduced for this read-only action.",
+    "Core_observation": ["transaction", "original four-rank geometry", "source wave", "source metadata digest", "request IDs", "deferred input count", "source still frozen"],
+    "Core_action_does_not": ["dequeue inputs", "pin weights", "invoke worker RPC", "stage weights", "activate groups", "resume source", "acknowledge KV transfer"],
+    "frontend": "sllm.spot.idle_tail_topology.IdleTailFrontendPreparation",
+    "preconditions": [
+      "Existing four-Core candidate-control readiness validation.",
+      "Single original internal-LB frontend, original four engine identities and valid load-count geometry.",
+      "Source admission closed, same owned source transaction and coordinator holding wave, frontend not dead/running.",
+      "Every original Core supplies a current transaction/digest/wave/target-matching observation through the narrow utility channel.",
+      "All departing Cores have no scheduler request and no deferred input.",
+      "Frontend active routes match source request ownership, with no outstanding route to a departing Core."
+    ],
+    "binding_probe": [
+      "Prepare detached membership, managed-rank list, load-count rows and request/abort-routing map.",
+      "On the exact event loop that prepared the source, synchronously bind frontend fields and target parallel size without yielding.",
+      "Invoke only native get_core_engine_for_request on synthetic routing-only request identities; never invoke add/send/abort or decode.",
+      "Validate field ownership and restore every original frontend object reference, configuration, load counts and request routes.",
+      "Unknown ownership or phase never counts as rollback success and keeps admission closed."
+    ]
+  },
+  "validation": {
+    "new_module": "test_idle_tail_topology",
+    "new_tests_in_final_combined_run": 21,
+    "new_tests_passed": 21,
+    "important_cases": [
+      "Empty request snapshot with deferred ADD/ABORT is rejected as idle-tail preparation.",
+      "Pending frontend output/abort route to a departing Core is not silently dropped.",
+      "Active source requests must retain their original frontend owner; duplicate or stale coverage cannot prepare.",
+      "Two- and three-rank detached metadata and native routing-only binding restore all four-rank frontend references and source Core request/KV metadata.",
+      "Malformed coordinator/load geometry, tampered or aliased candidate metadata, missing runtime action and wrong-thread binding reject.",
+      "Timeout/cancellation is bounded, single-use and does not retry or reopen admission; pending reads also block source resume and new admission.",
+      "Known routing failure restores the source; foreign field/phase changes require reconciliation without overwriting that owner.",
+      "The actual existing native EngineCore frozen utility wrapper executes the new inspector on CPU source fixtures without a new vLLM patch.",
+      "Immutable r11 AST comparison preserves all original helper bodies and all legacy weight-action executable statements after removing only the new explicit inspect dispatch."
+    ],
+    "combined_regression": {
+      "modules": [
+        "test_model_context", "test_worker_model_context", "test_retained_ep_adapter",
+        "test_retained_ep_staging", "test_retained_ep_installation", "test_retained_context_canary",
+        "test_retained_vllm_kernel_canary", "test_context_fence", "test_context_fence_image",
+        "test_model_context_formal_gate", "test_resident_transition_planner", "test_resident_cost_semantics",
+        "test_formal_split_batches", "test_native_context_canary", "test_frozen_weight_stage",
+        "test_frozen_weight_stage_image", "test_native_frozen_weight_stage_canary", "test_frozen_binding",
+        "test_frozen_binding_image", "test_native_frozen_binding_canary", "test_native_topology_boundary",
+        "test_candidate_control_group", "test_topology_control", "test_control_group_resume_boundary",
+        "test_idle_tail_topology"
+      ],
+      "run": 288,
+      "passed": 285,
+      "skipped": 3,
+      "elapsed_seconds": 35.179,
+      "environment": "CPU Torch 2.9.0, pinned vLLM 0.11.2 fixtures, permitted loopback Gloo/ZMQ/thread wakeups; no GPU or CSCC.",
+      "skip_reasons": ["Two real HF CPU-forward tests require transformers.", "One numerical test requires an explicitly supplied immutable user-returned CUDA artifact."]
+    },
+    "restricted_environment_runs": {
+      "incomplete_runs": 2,
+      "symptom": "New asyncio.to_thread boundary test remained pending. Main thread was observed in epoll wait with other threads in futex wait.",
+      "resolution": "The same final code, including the real cross-thread case, passed in the already running loopback-permitted combined regression. Both restricted-only unittest processes were explicitly stopped with SIGTERM and returned 143; they are not counted as passes.",
+      "root_cause_limit": "The low-level restricted-environment wakeup failure was not independently isolated. No product guard or assertion was relaxed to hide it."
+    },
+    "git_diff_check_passed": true
+  },
+  "source_sha256": {
+    "sllm/spot/idle_tail_topology.py": "ee577b6979093697e51892739762caefe758f3e58b82cd0ff8c023c3b7672fca",
+    "sllm/vllm_frozen_weight_stage.py": "13b761755ac7be10728f9257982c1b934981b451fdf67998232350483e982ea8",
+    "tests/spotserve_test/test_idle_tail_topology.py": "84089905921bb783258cfd6cb30527d2d6f2791d15bdacf9d5518f9bee5412f3"
+  },
+  "immutable_r11": {
+    "archive_sha256_unchanged": "65bc8f9bc1507a58c0dfc587164939a91a543b7effbdb203c93a421247a95660",
+    "original_frozen_weight_stage_helper_sha256": "98df18863a655aa0554e21c98f3fd5b3bf738715253e134fc8a7aa1d51297046"
+  },
+  "limitations": [
+    "Source/Core/coordinator fixtures and extracted native selection/wrapper methods are CPU evidence, not a full installed native GPU serving switch.",
+    "The routing-only probe never changes worker/Core group bindings or coordinator membership and never emits a target token.",
+    "An idle-tail observation and frontend shadow are point-in-time preparation, not a reusable activation permit or target-owned KV receipt.",
+    "The running CSCC r11 image does not include this new helper action/frontend module. No rebuild or repeated GPU canary was requested.",
+    "EP2/EP3 frontend geometry coverage does not establish model packing, worker activation, arbitrary departures, worker addition or general TP/PP resize.",
+    "A joint worker/Core/coordinator/frontend commit, actual target continuation, late-frame/epoch handling and safe departure release remain unconnected."
+  ],
+  "smallest_next_boundary": "Prepare and validate Core/coordinator target membership against the idle-tail observations while retaining the old groups and source request/KV ownership; connect the joint commit only with participant acknowledgement and a new native correctness case.",
+  "CSCC_contacted": false,
+  "GPU_jobs_submitted": 0,
+  "new_image_build_requested": false,
+  "new_archive_created": false,
+  "worker_groups_activated": false,
+  "core_groups_activated": false,
+  "coordinator_membership_changed": false,
+  "resize_committed": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false
+}

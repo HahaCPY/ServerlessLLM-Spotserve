@@ -1,0 +1,24 @@
+diff --git a/vllm/v1/worker/worker_base.py b/vllm/v1/worker/worker_base.py
+--- a/vllm/v1/worker/worker_base.py
++++ b/vllm/v1/worker/worker_base.py
+@@ -105,6 +105,20 @@ class WorkerBase:
+     def get_model(self) -> nn.Module:
+         raise NotImplementedError
+ 
++    def get_model_context_inventory(
++        self, revision: str, include_digests: bool = False, pin: bool = False,
++        snapshot_id: str | None = None,
++    ) -> dict[str, Any]:
++        from sllm.vllm_model_context import worker_inventory
++
++        return worker_inventory(self, revision, include_digests, pin, snapshot_id)
++
++    def unpin_model_context_inventory(self, snapshot_id: str) -> bool:
++        owner = getattr(self, "_spotserve_model_context", None)
++        if owner is None:
++            return False
++        return owner.unpin(snapshot_id)
++
+     def apply_model(self, fn: Callable[[nn.Module], _R]) -> _R:
+         """Apply a function on the model inside this worker."""
+         return fn(self.get_model())

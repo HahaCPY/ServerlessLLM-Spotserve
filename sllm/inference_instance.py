@@ -45,10 +45,15 @@ def start_instance(
         raise ValueError(f"Unknown backend: {backend}")
 
     model_actor_cls = ray.remote(model_backend_cls)
+    # Held native admissions must leave actor slots for receipts/commit RPCs.
+    # Ordinary backends keep their existing concurrency limit.
+    actor_concurrency = 10
+    if backend_config.get("spotserve_qwen_recovery") is not None:
+        actor_concurrency = max(10, int(backend_config.get("max_num_seqs", 256)) + 8)
 
     return model_actor_cls.options(
         name=instance_id,
         **startup_config,
-        max_concurrency=10,
+        max_concurrency=actor_concurrency,
         lifetime="detached",
     ).remote(model_name, backend_config)

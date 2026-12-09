@@ -1,0 +1,139 @@
+{
+  "scope": "local_core_control_group_and_coordinator_membership_binding_rollback_not_joint_serving_resize",
+  "date_taipei": "2026-11-13",
+  "diagnosis_before_implementation": {
+    "tests_run": 2,
+    "tests_passed": 2,
+    "confirmed_findings": [
+      "An unscoped Core parallel-size change followed by the actual source snapshot poll poisons the frozen-source integrity check. Restoring only the size does not clear that error.",
+      "The pinned unfenced native coordinator SCALE_ELASTIC_EP shrink retains a cached four-rank load frame after changing membership to three; a subsequent old rank-3 stats message raises IndexError. This baseline diagnosis does not mean the existing source-fence resize guard allowed that operation."
+    ],
+    "supported_changes": [
+      "Use a synchronous owned Core-thread binding probe with a detached candidate config. Do not poll the legacy geometry-bearing snapshot until original group/configuration are restored. Never clear an integrity error.",
+      "Test coordinator membership only as an ordered event-loop-local binding/rollback while retaining original engine identities and cached source counts. Do not publish target frames or start a wave."
+    ]
+  },
+  "core_binding": {
+    "implementation": "sllm.vllm_candidate_control_group.CandidateCoreControlGroup.probe_binding",
+    "target_sizes_tested": [2, 3],
+    "source_size": 4,
+    "tensor_parallel_size": 1,
+    "pipeline_parallel_size": 1,
+    "requires": [
+      "Verified transaction/descriptor-bound candidate group and exact owned ledger.",
+      "Original creating Core thread, matching frozen source and no engine execution.",
+      "Idle departing Core: no source requests and no deferred ADD/ABORT."
+    ],
+    "real_cpu_case": [
+      "Four processes create the old four-rank Gloo group and use the pinned native Gloo initialization helper for candidate two- and three-rank groups.",
+      "Each surviving Core temporarily binds its candidate dp_group and detached configuration, then executes the pinned DPEngineCoreProc._has_global_unfinished_reqs and ParallelConfig.has_unfinished_dp methods, including actual CPU MAX all-reduces.",
+      "All-idle and rank-zero-busy inputs produce the expected subgroup-wide False and True results.",
+      "Standby Cores never bind candidate geometry or enter candidate collectives.",
+      "Original config/group references, source Request/token/KV-block metadata, snapshot reference, wave and step counter are restored. All four original ranks still complete old-group collectives before candidate discard."
+    ],
+    "failure_behavior": "Collective failure is one attempt only. Even if local source pointers can be restored, an uncertain collective leaves the candidate ledger blocked for reconciliation and cannot authorize discard, replay or source resume. Foreign bindings and source-integrity errors are not overwritten or cleared.",
+    "native_Core_RPC_exposed": false,
+    "actual_ParallelConfig_constructor_tested": false,
+    "GPU_worker_execution_tested": false
+  },
+  "coordinator_binding": {
+    "implementation": "sllm.vllm_coordinator_idle_tail",
+    "optional_patch": "sllm_store/vllm_patch/runtime_coordinator_idle_tail_probe.patch",
+    "control": "Existing three-field SPOTSERVE_CONTEXT_FENCE message, with an explicit probe_idle_tail action dictionary and source transaction.",
+    "requires": [
+      "Same owned holding fence, source wave and idle native wave state.",
+      "Four distinct original engine identities and independent valid count rows.",
+      "Departing engines have zero current and cached counts.",
+      "New single-use transaction-bound probe descriptor; no unchecked commit arguments."
+    ],
+    "native_event_loop_case": [
+      "The exact patched coordinator event loop runs over real local ZMQ IPC sockets with four old subscribers and actual msgpack EngineCoreOutputs wire structs.",
+      "Within one control handler it temporarily binds two- or three-engine membership, exercises the native _get_engine_counts method, then restores the exact original list, engine identities and count references.",
+      "The native cached four-rank frame is not modified or published as a target frame.",
+      "A detached receipt appears on ordinary source capability frames only after rollback; four-engine source counts and source wave remain unchanged.",
+      "No wave or Core control is broadcast by the probe. A later explicit source-only resume still reaches all four original subscribers."
+    ],
+    "compatibility": "An opt-in CoordinatorIdleTailFence subclass extends receipt reporting only in the new coordinator patch. The common source-fence helper remains byte-identical to immutable r10-r2. Old runtime handlers reject the new dict action while keeping the source closed. Prior coordinator patch reverse checks pass under fuzz=0.",
+    "late_frames_after_permanent_shrink_handled": false,
+    "joint_Core_worker_frontend_ACKs_verified": false
+  },
+  "validation_history": {
+    "core_and_lifecycle_focused_run": {"tests_run": 30, "passed": 30},
+    "first_combined_run": {
+      "tests_run": 311,
+      "failures": 3,
+      "errors": 7,
+      "skipped": 3,
+      "cause": "Changing the shared fence helper invalidated the immutable historical source-hash checks. Those checks correctly rejected the upgrade."
+    },
+    "correction": "Restored the exact common helper bytes and isolated reporting in the optional subclass, without changing installer hashes, guards, existing archives or dependencies.",
+    "patch_anchor_attempts": [
+      "Single leading context line and no trailing context failed under fuzz=0.",
+      "Two leading context lines and one trailing line still failed, despite an exact text match.",
+      "Read-only exact-text comparison and the installed GNU patch 2.8 manual confirmed the asymmetric-context end-of-file rule. Symmetric three-line context passed on the third attempt, with fuzz=0 unchanged."
+    ],
+    "corrected_coordinator_focused_run": {"tests_run": 11, "passed": 11, "elapsed_seconds": 1.344},
+    "final_combined_run": {
+      "tests_run": 311,
+      "passed": 308,
+      "skipped": 3,
+      "failures": 0,
+      "errors": 0,
+      "elapsed_seconds": 38.899,
+      "exit_code": 0,
+      "new_tests_included": 23,
+      "skip_reasons": [
+        "Two real Hugging Face CPU-forward cases require transformers, which is not installed in this isolated environment.",
+        "One numerical replay requires an explicitly supplied immutable user-returned CUDA tensor archive."
+      ],
+      "modules": [
+        "test_model_context", "test_worker_model_context", "test_retained_ep_adapter",
+        "test_retained_ep_staging", "test_retained_ep_installation", "test_retained_context_canary",
+        "test_retained_vllm_kernel_canary", "test_context_fence", "test_context_fence_image",
+        "test_model_context_formal_gate", "test_resident_transition_planner", "test_resident_cost_semantics",
+        "test_formal_split_batches", "test_native_context_canary", "test_frozen_weight_stage",
+        "test_frozen_weight_stage_image", "test_native_frozen_weight_stage_canary", "test_frozen_binding",
+        "test_frozen_binding_image", "test_native_frozen_binding_canary", "test_native_topology_boundary",
+        "test_candidate_control_group", "test_topology_control", "test_control_group_resume_boundary",
+        "test_idle_tail_topology", "test_control_binding_boundary", "test_core_control_binding",
+        "test_coordinator_idle_tail"
+      ]
+    }
+  },
+  "source_sha256": {
+    "sllm/vllm_candidate_control_group.py": "09e88a9948522d5837df763a235f6e7e7d51e85d7457e11b1b7aeff1a40f627a",
+    "sllm/vllm_context_fence.py": "9bc8c1edeec35eef8a5ec123d815032b2a249a916637bcb95366b709adcc6f05",
+    "sllm/vllm_coordinator_idle_tail.py": "d2ac79267e2d95a6b7b186d47581daa171e07f75620f89e5515009a47d892c24",
+    "sllm_store/vllm_patch/runtime_coordinator_idle_tail_probe.patch": "b2798b440100e9421a77d747a32bf4d109672a108918b0aa185c57a6e33895db",
+    "tests/spotserve_test/test_control_binding_boundary.py": "d7b0623423bdd07d5f6d990b332865b29ef8f657fee6e8671f907a876e65fb3d",
+    "tests/spotserve_test/test_core_control_binding.py": "d4b50d1d37cb34c43f62033bd2d2bf62c6041b61a1b2d413006260745ec44317",
+    "tests/spotserve_test/test_coordinator_idle_tail.py": "36039278969d0ade6e4ff68d7b9630b2b32f9aefd9d4e26cb1504f922a2bb152"
+  },
+  "pinned_upstream": {
+    "tag": "v0.11.2",
+    "core.py_sha256": "7a800832d7e0f0fdd0de27458687f746e19849dac4f852a4aa158f1bad030f0c",
+    "coordinator.py_sha256": "535a0e4109a2a7ad0f0c83df4a26e49222ad5dbfb764b5354ff7a1c1006ba6a3",
+    "parallel_config.py_sha256": "9ae4b554c6819a532021f822cd512867e360069d85832b1a03752ecda1fbe67a",
+    "parallel_config_url": "https://raw.githubusercontent.com/vllm-project/vllm/v0.11.2/vllm/config/parallel.py"
+  },
+  "immutable_r11_archive_sha256_unchanged": "65bc8f9bc1507a58c0dfc587164939a91a543b7effbdb203c93a421247a95660",
+  "limits": [
+    "Core and coordinator probes are separate verified boundaries, not one joined worker/Core/coordinator/frontend transaction.",
+    "No persistent topology change, target decode, KV tensor migration, request handoff or GPU release occurs.",
+    "The two-rank control-plane case does not establish two-rank expert packing, GPU installation or model correctness.",
+    "Temporary rollback is not a repair or authorization of native permanent SCALE_ELASTIC_EP shrink; late-frame epoch handling remains required before target serving.",
+    "The optional patch is not installed by current image scripts and is absent from the deployed r11 image.",
+    "No full-model Qwen, hardware-preemption, k8s formal F1/F2 or MoE performance claim is supported by these CPU tests."
+  ],
+  "smallest_next_experiment": "Compose an ordered idle-tail transaction harness that collects all four narrow Core observations, worker binding/group acknowledgements, Core control-group binding results and coordinator/frontend receipts for the same descriptor. Inject one participant failure and verify no target wave, source release or admission reopen occurs. Do not enable permanent serving activation before target request/KV ownership and native continuation are verified.",
+  "CSCC_contacted": false,
+  "GPU_jobs_submitted": 0,
+  "new_image_build_requested": false,
+  "new_archive_created": false,
+  "worker_groups_activated": false,
+  "persistent_core_groups_activated": false,
+  "coordinator_membership_permanently_changed": false,
+  "resize_committed": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false
+}

@@ -3,6 +3,7 @@ import math
 from typing import Any, Dict, List, Mapping, Optional
 
 from .moe_placement import build_logical_expert_placement_plan
+from .model_context_transition import assess_resident_transition, same_resident_shape
 
 
 READY = "ready"
@@ -303,7 +304,7 @@ class ParallelConfig:
     throughput_estimate_req_s: float = 0.0
     load_time_estimate_ms: float = 0.0
     migration_cost_estimate_ms: float = 0.0
-    expert_weight_movement_cost_estimate_ms: Optional[float] = 0.0
+    expert_weight_movement_cost_estimate_ms: Optional[float] = None
     expert_placement_movement_observation_available: bool = False
     expert_placement_movement_source: str = "unavailable"
     expert_placement_moved_expert_count: int = 0
@@ -322,6 +323,8 @@ class ParallelConfig:
     placement_profile_match_reason: str = "not_requested"
     placement_profile_workload_bucket_id: str = ""
     score_components: Dict[str, float] = field(default_factory=dict)
+    runtime_target_nodes: tuple[str, ...] = ()
+    transition_assessment: Optional[Mapping[str, Any]] = None
 
     @property
     def effective_expert_parallel_size(self) -> int:
@@ -367,6 +370,9 @@ class ParallelConfig:
             "score": self.score,
             "base_score": base_score,
             "workload_score_delta": self.workload_score_delta,
+            "transition_assessment": (
+                dict(self.transition_assessment) if self.transition_assessment else None
+            ),
             "arrival_rate_req_s": self.arrival_rate_req_s,
             "batch_size": self.batch_size,
             "latency_estimate_ms": self.latency_estimate_ms,
@@ -524,6 +530,16 @@ def _safe_int(value: Any, default: int = 0) -> int:
         return int(value)
     except (TypeError, ValueError):
         return int(default)
+
+
+def _optional_nonnegative_float(value: Any) -> Optional[float]:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) and number >= 0 else None
 
 
 def _planner_value(
@@ -834,13 +850,17 @@ def _select_profiled_candidates(
     snapshot: Dict[str, Any],
     planner_config: Mapping[str, Any],
 ) -> tuple[List[ParallelConfig], Dict[str, Any]]:
-    """Algorithm 1 within an existing pool (no cloud acquisition authority).
+    """Algorithm 1 and an explicitly selected MoE extension in a bounded pool.
 
     Profile throughput is for the whole configuration, not per GPU. ``none``
     uses the profiled request latency directly. ``md1_aggregate`` is an explicit
     Poisson/constant-service single-queue approximation, not a vLLM simulator.
     Missing profiles are rejected rather than synthesized from GPU counts.
+    ``spotserve_algorithm1_moe`` adds source-aware expert movement cost per
+    request over the explicitly configured transition amortization horizon.
     """
+    policy = str(planner_config.get("selection_policy", "spotserve_algorithm1"))
+    moe_extension = policy == "spotserve_algorithm1_moe"
     queue_model = str(planner_config.get("queue_model", "none"))
     if queue_model not in {"none", "md1_aggregate"}:
         raise ValueError(f"unsupported_paper_queue_model:{queue_model}")
@@ -855,13 +875,65 @@ def _select_profiled_candidates(
     )]
     feasible = [c for c in profiled if c.throughput_estimate_req_s >= alpha]
 
-    def latency(c: ParallelConfig) -> float:
+    # A transition is paid once; latency is paid per request. The opt-in MoE
+    # policy requires an explicit request horizon rather than adding these
+    # quantities directly or changing the paper baseline's objective.
+    movement_per_request: Dict[int, float] = {}
+    extension_audit: Dict[str, Any] = {}
+    if moe_extension:
+        requests = planner_config.get("transition_amortization_requests")
+        if type(requests) is not int or requests <= 0:
+            raise ValueError("moe_policy_requires_positive_transition_amortization_requests")
+        weight = _optional_nonnegative_float(
+            planner_config.get("expert_weight_movement_penalty_weight", 1.0)
+        )
+        if weight is None:
+            raise ValueError("moe_policy_requires_finite_nonnegative_movement_weight")
+        for candidate in profiled:
+            cost = _optional_nonnegative_float(
+                candidate.expert_weight_movement_cost_estimate_ms
+            )
+            unchanged = bool(
+                candidate.transition_assessment
+                and candidate.transition_assessment.get("eligible") is True
+                and candidate.transition_assessment.get("kind") == "unchanged"
+                and cost == 0.0
+            )
+            if (cost is None or (not unchanged and (
+                    not candidate.expert_placement_movement_observation_available
+                    or candidate.expert_placement_unknown_movement_expert_count != 0
+                    or not candidate.expert_placement_movement_source
+                    or candidate.expert_placement_movement_source == "unavailable"))):
+                raise ValueError("moe_policy_requires_complete_source_aware_movement_costs")
+            penalty = cost * weight / requests
+            if not math.isfinite(penalty):
+                raise ValueError("moe_policy_amortized_movement_cost_not_finite")
+            movement_per_request[id(candidate)] = penalty
+        extension_audit = {
+            "expert_movement_scoring_enabled": bool(profiled),
+            "transition_amortization_requests": requests,
+            "expert_weight_movement_penalty_weight": weight,
+            "ranking_objective": "profile_latency_plus_queue_delay_plus_amortized_expert_movement_ms",
+            "movement_cost_semantics": "source_aware_estimate_not_native_transfer_measurement",
+            "unstable_queue_handling": "max_throughput_then_service_plus_amortized_movement",
+        }
+
+    def queued_latency(c: ParallelConfig) -> float:
         if queue_model == "none":
             return c.latency_estimate_ms
         rho = alpha / c.throughput_estimate_req_s
         return (c.latency_estimate_ms +
                 1000 * rho / (2 * c.throughput_estimate_req_s * (1 - rho))
                 if rho < 1 else math.inf)
+
+    def latency(c: ParallelConfig) -> float:
+        service_and_queue = queued_latency(c)
+        if moe_extension and not math.isfinite(service_and_queue):
+            # An unstable M/D/1 queue has no finite mean delay. Preserve the
+            # throughput-first fallback and use service/transition cost only
+            # to break throughput ties, without serializing an infinite score.
+            service_and_queue = c.latency_estimate_ms
+        return service_and_queue + movement_per_request.get(id(c), 0.0)
 
     def stable_shape(c: ParallelConfig) -> tuple:
         return (c.total_gpus, c.replica_count, c.pipeline_parallel_size,
@@ -874,14 +946,20 @@ def _select_profiled_candidates(
         branch = "min_latency_meeting_arrival_rate"
     else:
         ranked = sorted(profiled, key=lambda c: (
-            -c.throughput_estimate_req_s, c.latency_estimate_ms, stable_shape(c)))
+            -c.throughput_estimate_req_s,
+            (latency(c) if moe_extension else c.latency_estimate_ms), stable_shape(c)))
         branch = "max_throughput" if ranked else "no_valid_profile"
     ranked = [replace(c, arrival_rate_req_s=alpha,
-                      queue_penalty_ms=(latency(c) - c.latency_estimate_ms
-                                        if math.isfinite(latency(c)) else 0.0))
+                      queue_penalty_ms=(queued_latency(c) - c.latency_estimate_ms
+                                        if math.isfinite(queued_latency(c)) else 0.0),
+                      **({"score_components": {
+                          **c.score_components,
+                          "amortized_expert_movement_ms": movement_per_request[id(c)],
+                          "ranking_latency_ms": latency(c),
+                      }} if moe_extension else {}))
               for c in ranked]
     return ranked, {
-        **snapshot, "enabled": True, "selection_policy": "spotserve_algorithm1",
+        **snapshot, **extension_audit, "enabled": True, "selection_policy": policy,
         "selection_branch": branch, "queue_model": queue_model,
         "profiled_candidate_count": len(profiled),
         "rejected_unprofiled_candidate_count": len(candidates) - len(profiled),
@@ -897,7 +975,7 @@ def _score_parallel_candidates_for_workload(
 ) -> tuple[List[ParallelConfig], Dict[str, Any]]:
     snapshot = _workload_cost_model_snapshot(planner_config, model_config)
     policy = str(planner_config.get("selection_policy", "weighted_score"))
-    if policy == "spotserve_algorithm1":
+    if policy in {"spotserve_algorithm1", "spotserve_algorithm1_moe"}:
         return _select_profiled_candidates(candidates, snapshot, planner_config)
     if policy != "weighted_score":
         raise ValueError(f"unsupported_parallel_selection_policy:{policy}")
@@ -967,6 +1045,11 @@ def _score_parallel_candidates_for_workload(
                 + candidate.replica_count
                 * float(snapshot["migration_cost_per_replica_ms"])
             )
+        if (candidate.transition_assessment
+                and candidate.transition_assessment.get("kind") == "unchanged"):
+            # Zero here is observed no work, not missing cold-start data. Do
+            # not replace it with legacy load/migration fallback estimates.
+            load_time_estimate_ms = migration_cost_estimate_ms = 0.0
         queue_penalty_ms = (
             max(0.0, arrival_rate_req_s - throughput_estimate_req_s)
             * float(snapshot["queue_penalty_ms_per_req_s"])
@@ -1178,9 +1261,8 @@ def _supported_config_candidates(
             migration_cost_estimate_ms = _nonnegative_float(
                 plan.get("migration_cost_estimate_ms", 0.0)
             )
-            expert_weight_movement_cost_estimate_ms = _nonnegative_float(
-                plan.get("expert_weight_movement_cost_estimate_ms", 0.0)
-            )
+            raw_movement = plan.get("expert_weight_movement_cost_estimate_ms")
+            expert_weight_movement_cost_estimate_ms = _optional_nonnegative_float(raw_movement)
         else:
             tensor_parallel_size = int(plan.tensor_parallel_size)
             pipeline_parallel_size = int(plan.pipeline_parallel_size)
@@ -1205,13 +1287,8 @@ def _supported_config_candidates(
             migration_cost_estimate_ms = _nonnegative_float(
                 getattr(plan, "migration_cost_estimate_ms", 0.0)
             )
-            expert_weight_movement_cost_estimate_ms = _nonnegative_float(
-                getattr(
-                    plan,
-                    "expert_weight_movement_cost_estimate_ms",
-                    0.0,
-                )
-            )
+            raw_movement = getattr(plan, "expert_weight_movement_cost_estimate_ms", None)
+            expert_weight_movement_cost_estimate_ms = _optional_nonnegative_float(raw_movement)
 
         if not (
             min_tensor_parallel_size
@@ -1236,7 +1313,8 @@ def _supported_config_candidates(
 
         if total_gpus > available_gpus:
             continue
-        if (planner_config.get("selection_policy") == "spotserve_algorithm1"
+        if (planner_config.get("selection_policy") in {
+                "spotserve_algorithm1", "spotserve_algorithm1_moe"}
                 and total_gpus != (tensor_parallel_size * pipeline_parallel_size
                                   * data_parallel_size * replica_count)):
             raise ValueError("profile_gpu_count_does_not_match_parallel_shape")
@@ -1339,11 +1417,10 @@ def build_parallel_plan(
         enable_expert_parallel=parallel_config.enable_expert_parallel,
         num_gpus=parallel_config.total_gpus,
         batch_size=parallel_config.batch_size,
-        target_nodes=select_target_nodes(
-            worker_nodes,
-            parallel_config.total_gpus,
-            free_only=require_free_gpu_overlap,
-        ),
+        target_nodes=(list(parallel_config.runtime_target_nodes)
+                      if parallel_config.runtime_target_nodes else select_target_nodes(
+                          worker_nodes, parallel_config.total_gpus,
+                          free_only=require_free_gpu_overlap)),
         placement_epoch=placement_epoch,
         expert_placement_plan=expert_placement_plan,
         reason=reason,
@@ -1656,6 +1733,56 @@ def _attach_exact_placement_profiles(
     }
 
 
+def _filter_resident_transition_candidates(
+    candidates, *, model_name, backend, worker_nodes, model_config, planner_config,
+    placement_epoch, resident_transition=None,
+):
+    required = _truthy_flag(planner_config.get("require_model_context_reuse", False))
+    audit = {"required": required, "candidate_count": len(candidates),
+             "eligible_candidate_count": len(candidates), "rejected_candidates": [],
+             "scope": "serving_transition_not_cold_start_shape_support"}
+    if not required:
+        return candidates, audit
+    source = model_config.get("current_parallel_plan")
+    accepted = []
+    for candidate in candidates:
+        target = build_parallel_plan(
+            model_name, backend, candidate, worker_nodes, placement_epoch,
+            candidate.expert_placement_plan,
+        ).to_dict()
+        # A no-op needs no new free GPU and must preserve the actual rank/node
+        # order. Re-selecting nodes by capacity would silently change membership.
+        if (same_resident_shape(source, target)
+                and all(node in worker_nodes
+                        and worker_nodes[node].get("state", READY) == READY
+                        for node in source["target_nodes"])):
+            target["target_nodes"] = list(source["target_nodes"])
+        assessment = assess_resident_transition(source, target, worker_nodes)
+        if not assessment["eligible"] and resident_transition is not None:
+            # An actor-bound controller may admit only its actually supported
+            # transaction. Never accept an eligibility assertion from config.
+            assessment = resident_transition(source, target, worker_nodes)
+        if assessment["eligible"]:
+            accepted.append(replace(
+                candidate, runtime_target_nodes=tuple(assessment.get("target_nodes", target["target_nodes"])),
+                transition_assessment=assessment,
+                # Cold-start measurements are not the cost of retaining an
+                # unchanged live source. No load or migration is performed.
+                **(dict(load_time_estimate_ms=0.0, migration_cost_estimate_ms=0.0,
+                        expert_weight_movement_cost_estimate_ms=0.0)
+                   if assessment["kind"] == "unchanged" else {}),
+            ))
+        else:
+            audit["rejected_candidates"].append({
+                "tensor_parallel_size": candidate.tensor_parallel_size,
+                "pipeline_parallel_size": candidate.pipeline_parallel_size,
+                "data_parallel_size": candidate.data_parallel_size,
+                "target_nodes": target["target_nodes"], **assessment,
+            })
+    audit["eligible_candidate_count"] = len(accepted)
+    return accepted, audit
+
+
 def _next_placement_epoch(
     model_config: Mapping[str, Any],
     planner_config: Mapping[str, Any],
@@ -1681,10 +1808,19 @@ def plan_dynamic_reparallelization(
     node_id: Optional[str] = None,
     instance_id: Optional[str] = None,
     backend: Optional[str] = None,
+    resident_transition=None,
 ) -> Dict[str, Any]:
     model_config = model_config or {}
     backend_name = str(backend or model_config.get("backend", "unknown"))
     planner_config = dict(planner_config or {})
+    requires_resident_context = _truthy_flag(
+        planner_config.get("require_model_context_reuse", False)
+    )
+    if requires_resident_context:
+        # Free-GPU overlap belongs to the legacy make-before-break recreate
+        # path. Resident transitions require an explicit staging-memory check,
+        # not a second set of otherwise idle GPUs.
+        planner_config["require_free_gpu_overlap"] = False
     live_remap_value = planner_config.get("enable_live_expert_remap", False)
     live_remap_enabled = (
         live_remap_value.strip().lower() in {"1", "true", "yes", "on"}
@@ -1751,6 +1887,12 @@ def plan_dynamic_reparallelization(
         placement_epoch=placement_epoch,
         event=event,
     )
+    candidates, transition_feasibility = _filter_resident_transition_candidates(
+        candidates, model_name=model_name, backend=backend_name,
+        worker_nodes=worker_nodes, model_config=model_config,
+        planner_config=planner_config, placement_epoch=placement_epoch,
+        resident_transition=resident_transition,
+    )
     candidates, placement_profile_lookup = _attach_exact_placement_profiles(
         candidates,
         planner_config,
@@ -1805,7 +1947,14 @@ def plan_dynamic_reparallelization(
                 reason=f"{event or 'manual'}_replan",
                 require_free_gpu_overlap=require_free_gpu_overlap,
             )
-    action = "reparallelize" if selected is not None else "no_capacity"
+    action = (
+        "unchanged" if selected is not None and selected.transition_assessment
+        and selected.transition_assessment.get("kind") == "unchanged"
+        else "reparallelize" if selected is not None
+        else "transition_blocked" if transition_feasibility["rejected_candidates"]
+        and transition_feasibility["eligible_candidate_count"] == 0
+        else "no_capacity"
+    )
     synthetic_worker_node_count = sum(
         1
         for node_info in worker_nodes.values()
@@ -1826,10 +1975,12 @@ def plan_dynamic_reparallelization(
         "candidate_count": len(candidates),
         "availability": availability.to_dict(),
         "transition_capacity_mode": (
-            "free_gpu_overlap"
+            "resident_context_preflight" if requires_resident_context
+            else "free_gpu_overlap"
             if require_free_gpu_overlap
             else "final_ready_gpu_capacity"
         ),
+        "transition_feasibility": transition_feasibility,
         "transition_available_gpus": candidate_available_gpus,
         "ready_free_gpus": overlap_available_gpus,
         "worker_node_count": len(worker_nodes),

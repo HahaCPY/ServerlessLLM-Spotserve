@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "request_id": "REPLACE_WITH_UNIQUE_REQUEST_ID",
+  "in_reply_to": null,
+  "sender_role": "local_operator",
+  "recipient_role": "remote_reviewer",
+  "observed_at": null,
+  "attempt_id": null,
+  "project_id": "P26000110",
+  "submission_id": null,
+  "job_status": "unknown",
+  "phase": "unknown",
+  "code": {
+    "commit": null,
+    "dirty": null,
+    "deployed_file_sha256": {},
+    "config_sha256": null
+  },
+  "evidence": [],
+  "confirmed_facts": [],
+  "local_analysis": {
+    "hypotheses": [],
+    "completed_diagnostics": [],
+    "failed_hypotheses": [],
+    "unknowns": [],
+    "smallest_next_experiment": null
+  },
+  "requested_action": "review_evidence",
+  "response": {
+    "reviewer_assessment": null,
+    "action_id": null,
+    "action": null,
+    "applies_to_attempt": null,
+    "preconditions": [],
+    "delivered_version": null,
+    "tests": [],
+    "requires_gpu_run": null,
+    "expected_evidence": [],
+    "stop_conditions": [],
+    "acknowledged_at": null,
+    "execution_status": "not_started"
+  },
+  "completion": {
+    "valid_repetitions_by_cell": {},
+    "persistent_results_path": null,
+    "backup_manifest_sha256": null,
+    "results_verified": false,
+    "owned_resources_released": false,
+    "cleanup_evidence": []
+  }
+}

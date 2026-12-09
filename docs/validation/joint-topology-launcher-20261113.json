@@ -1,0 +1,65 @@
+{
+  "date_taipei": "2026-11-13",
+  "scope": "build_log_and_cpu_launcher_validation_not_native_gpu_or_formal_success",
+  "user_supplied_build_log": {
+    "image": "192.168.110.1:30003/p26000110/spotserve-moe-ray:2.58.0-vllm0.11.2-roce-r12-joint-probe",
+    "manifest_digest": "sha256:0611efc117a8d038693d4bcef2524fbab44aa1fbbcd7c80a33d3f24a74e78552",
+    "pushed_at_utc": "2026-11-13T15:20:00.056813927Z",
+    "source_check_status": "joint_probe_source_present_runtime_unverified",
+    "final_build_step": "#14 DONE 11.9s",
+    "live_session_image_verified": false
+  },
+  "diagnosis_before_implementation": {
+    "method": "Cloudpickle round-trip into a fresh CPU subprocess with mocked package checks and GPU identities; no Ray cluster or GPU started.",
+    "reproduced_error": "joint_probe_worker_source_differs_from_head",
+    "cause": "The driver overrides the imported base harness checker only in its own process. A fresh worker imports that module with the original context checker. The joint wrapper compared that inherited base-scope report to the full r12 joint-scope head report.",
+    "supported_fix": "Keep the inherited validation, explicitly run the joint image checker in the worker, compare that complete report to the head manifest, and return it as support. Preserve the inherited report separately as base_context_support. Apply the same report provenance to the frontend result."
+  },
+  "changed_implementation_file": "deploy/cscc-ray/run_native_joint_topology_probe.py",
+  "launcher_sha256": "dd72d08ce58e78f15ac575130b91fbc29b7e013e8fce9c4c347300deba3bda33",
+  "new_regression_tests": 5,
+  "validation": {
+    "focused_runner_tests": {
+      "tests_run": 9,
+      "passed": 9,
+      "skipped": 0,
+      "elapsed_seconds": 3.571,
+      "includes_fresh_process_cloudpickle_roundtrip": true
+    },
+    "original_cpu_environment_native_runner_regression": {
+      "tests_run": 43,
+      "passed": 40,
+      "skipped": 3,
+      "failures": 0,
+      "errors": 0,
+      "elapsed_seconds": 5.840,
+      "skip_reasons": [
+        "Two real HF CPU-forward tests require transformers, which is absent in the established CPU environment.",
+        "The fresh-process serialization test requires cloudpickle; it passed separately in the focused run."
+      ]
+    },
+    "unsupported_environment_run": {
+      "environment": "Separate local vLLM venv with transformers 5.14.1 and torch 2.11.0+cu130, not the CSCC image stack.",
+      "tests_run": 43,
+      "errors": 2,
+      "skipped": 8,
+      "cause": "Existing HF strict checkpoint tests expect the older per-expert checkpoint schema; installed Transformers 5 expects packed expert keys.",
+      "action": "No source, model or image changes made for this unrelated version mismatch. Reused the established CPU environment for the supported regression."
+    },
+    "dry_run": "passed_without_creating_an_output_directory",
+    "git_diff_check": "passed",
+    "image_bundle_comparison": "All 35 packaged files compared. Only the diagnostic runner differs; runtime modules, installed patch sources and image installers are unchanged."
+  },
+  "handoff": {
+    "image_rebuild_required_for_this_fix": false,
+    "method": "Upload only the checksum-verified corrected runner in a minimal Ray working_dir; import unchanged base helpers from /app/deploy/cscc-ray via runtime_env PYTHONPATH. Do not overlay the shared repository or modify installed packages.",
+    "gpu_workers": 4,
+    "attempt_policy": "One new joined rollback diagnostic, not a repeat of the independent r11 binding benchmark. Query the same submission ID after an ambiguous submit timeout instead of resubmitting.",
+    "expected_success_status": "passed_tiny_native_joint_rollback_only"
+  },
+  "native_gpu_executed_this_turn": false,
+  "candidate_forward_tested": false,
+  "resize_committed": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false
+}

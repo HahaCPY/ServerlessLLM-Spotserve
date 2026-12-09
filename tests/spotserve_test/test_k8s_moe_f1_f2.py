@@ -204,6 +204,114 @@ def test_single_pass_randomizes_all_six_unique_cells_together():
     ), "F2-only cells must not be structurally forced to the end"
 
 
+def test_single_pass_allows_three_paired_repetitions(monkeypatch):
+    driver = load_driver()
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "driver",
+            "--output-dir",
+            "/unused",
+            "--repeats",
+            "3",
+            "--single-pass",
+        ],
+    )
+
+    args = driver.parse_args()
+
+    assert args.repeats == 3
+    assert args.single_pass is True
+    assert all(
+        len(driver.formal_run_order(20261002, repeat, True)) == 6
+        for repeat in (1, 2, 3)
+    )
+
+
+def test_fixed_trace_token_window_is_diagnostic_not_validity_gate():
+    driver = load_driver()
+    expected, required, diagnostics = driver.formal_progress_evidence(
+        load_default_spec(),
+        {
+            "preemption_notice_events": 2,
+            "preemption_progress_observed_events": 2,
+            "preemption_inflight_request_count": 2,
+            "preemption_requests_in_progress_window": 0,
+            "preemption_generated_tokens_max": 900,
+        },
+    )
+
+    assert expected == 2
+    assert all(required.values())
+    assert diagnostics == {"target decode window": False}
+
+
+def test_runtime_audit_keeps_out_of_window_progress_as_diagnostic(tmp_path):
+    driver = load_driver()
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    driver.write_jsonl(
+        run_dir / "raw_requests.jsonl",
+        [{"request_id": "measured-000", "benchmark_phase": "measured"}],
+    )
+    metrics_path = tmp_path / "metrics.jsonl"
+    driver.write_jsonl(
+        metrics_path,
+        [
+            {
+                "type": "instance_state",
+                "to": "preempting",
+                "trace_event_time_s": notice,
+                "preemption_progress_observed": True,
+                "preemption_inflight_request_count": 1,
+                "preemption_requests_in_progress_window": 0,
+            }
+            for notice in (570.0, 1170.0)
+        ],
+    )
+
+    result = driver.audit_formal_runtime_evidence(
+        load_default_spec(),
+        {"run_dir": str(run_dir)},
+        "f1",
+        "rerouting",
+        metrics_path,
+    )
+
+    assert all(
+        row["checks"]["request_in_target_window"] is False
+        and row["target_window_is_diagnostic"] is True
+        for row in result["preemption_groups"].values()
+    )
+
+
+def test_moe_migration_gate_requires_rank_and_physical_dispatch_evidence():
+    driver = load_driver()
+    summary = {
+        "context_migration_events": 1,
+        "context_migration_moe_route_histogram_available_count": 1,
+        "context_migration_moe_route_histogram_sources": "vllm_runtime_topk",
+        "context_migration_moe_target_placement_available_count": 1,
+        "context_migration_selected_target_expert_placement_fingerprints": "abc",
+        "context_migration_placement_handshake_attempts": 1,
+        "context_migration_placement_handshake_successes": 1,
+        "context_migration_placement_handshake_stale": 0,
+        "context_migration_moe_rank_locality_available_count": 0,
+        "context_migration_moe_physical_dispatch_traffic_available_count": 0,
+    }
+
+    gates = driver.moe_migration_evidence_gates(summary)
+    assert gates["rank-locality observation"] is False
+    assert gates["physical dispatch observation"] is False
+    assert all(
+        passed
+        for name, passed in gates.items()
+        if name not in {
+            "rank-locality observation", "physical dispatch observation"
+        }
+    )
+
+
 def test_repeat_workloads_are_paired_without_overwriting_previous_input(tmp_path):
     driver = load_driver()
     spec = load_default_spec()
@@ -793,6 +901,10 @@ def test_generated_token_gate_rejects_incomplete_request_set(tmp_path):
 def test_full_pipeline_uses_cli_repeat_count_and_resumes(
     tmp_path, monkeypatch
 ):
+    # Bookkeeping-only fixture; actual entrypoint refusal is tested separately.
+    import sllm.spot.model_context as model_context
+    monkeypatch.setattr(model_context, "formal_model_context_readiness",
+                        lambda: {"formal_ready": True, "scope": "CPU fixture only"})
     driver = load_driver()
     spec_path = (
         Path(__file__).resolve().parents[2]

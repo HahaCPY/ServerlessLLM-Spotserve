@@ -1,0 +1,52 @@
+{
+  "evidence_source": "user_supplied_ray_job_status_and_complete_check_log",
+  "submission_id": "inspect-r9-source-20261112-144030-2930",
+  "ray_job_status": "SUCCEEDED",
+  "scope": "running_head_installed_source_and_import_check_only",
+  "requested_image": "192.168.110.1:30003/p26000110/spotserve-moe-ray:2.58.0-vllm0.11.2-roce-r9-context-fence",
+  "actual_running_image_digest_observed": false,
+  "report_path": "/home/ps2026004/ServerlessLLM-Spotserve/results/cscc_context_support_checks/inspect-r9-source-20261112-144030-2930.json",
+  "source_status": "source_support_present_runtime_unverified",
+  "all_source_checks_passed": true,
+  "request_type_enum_valid": true,
+  "elastic_patch_metadata_matches_bundle": true,
+  "checked_engine_markers_present": 9,
+  "versions": {
+    "ray": "2.58.0",
+    "vllm": "0.11.2",
+    "torch": "2.9.0+cu128"
+  },
+  "loaded_sllm_sha256": {
+    "sllm/spot/model_context.py": "1a65e2f2cb37d3c362e5f186f77706de0075f571b197b8e3c4a19f9a6964a8d6",
+    "sllm/vllm_context_fence.py": "177040b960a1e09e34828a0cf3588eef31c8ede89cd8305081aa496c6eb0b6af",
+    "sllm/spot/context_fence_adapter.py": "f15cad14331ace68150affb130d08eb7b327886d7a55c13e77ccc27564b48e70"
+  },
+  "engine_file_sha256": {
+    "v1/engine/__init__.py": "a5e2886fedbe576203bfcda9d3417dde09d8ba96297ad9449312c08be6fa6ac7",
+    "v1/engine/core.py": "dbd2be615c638c1bbc60d6afa1782e875a1fcc8b69bd6dcfab34495b489dbea1",
+    "v1/engine/coordinator.py": "5685ff743f11234aecba55ed83056fd8c713a02c3de4af86e6e4f69e1267f06b",
+    "v1/engine/core_client.py": "81afd390ed33ef18fe5ad8c6e912203b604b1e3ea1bb5456cba0724c3db33845"
+  },
+  "gpu_workers_checked": false,
+  "engine_pause_resume_verified": false,
+  "kv_recovery_verified": false,
+  "resident_resize_verified": false,
+  "updated_planner_verified_on_cscc": false,
+  "formal_ready": false,
+  "next_minimal_experiment": {
+    "runner": "deploy/cscc-ray/run_native_context_fence_canary.py",
+    "runner_sha256": "51c3f43825615bd7517e2e3a89dbf8282bd957783ccd75f485a3e2cd69df6ed8",
+    "scope": "synthetic_tiny_native_dp4_source_pause_and_same_source_resume_only",
+    "cpu_tests_run": 18,
+    "cpu_tests_passed": 17,
+    "cpu_tests_skipped": 1,
+    "skip_reason": "CPU transformers unavailable; the runner performs strict HF checkpoint validation on the remote head before requesting GPUs",
+    "initial_test_invocation_issue": "Test module not found without the tests directory on PYTHONPATH; corrected the test invocation only",
+    "tiny_checkpoint_tensor_bytes": 8402432,
+    "gpu_workers": 4,
+    "reads_existing_qwen_checkpoint": false,
+    "changes_installed_packages": false,
+    "tests_updated_planner": false,
+    "native_gpu_execution_completed": false
+  }
+}

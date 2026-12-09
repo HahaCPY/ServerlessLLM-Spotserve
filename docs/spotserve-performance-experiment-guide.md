@@ -276,8 +276,9 @@ F2 四組全部必須對每次 preemption 動態執行 planner；OFF 代表不�
 不是事先固定 plan，也不是關閉 planner。
 
 因此目前唯一的正式 scenario 是 `4 configurations × R valid runs = 4R runs`。F1 與
-F2 合計 `8R` 個 configuration-runs；smoke、warm-up、preliminary 與 invalid replacement
-不計入這 8R 次。F1 runner 已移除 `No Recovery` 並對齊四組
+F2 的分析表合計 `8R` 個 configuration-rows；deduplicated CSCC 流程會讓 F2 的 off/off、
+on/on 引用同一 repetition 的 F1 實測，因此實際是 `6R` 次唯一 GPU runs。smoke、warm-up、
+preliminary 與 invalid replacement 不計入。F1 runner 已移除 `No Recovery` 並對齊四組
 主比較；F2 主 runner 也已改為四格。四個 KV replay variants 保留為可呼叫的 diagnostic
 flags，但不列入預設 matrix，也不能混入 `8R`-run 主分析。
 
@@ -308,7 +309,7 @@ worker pods、K12 專用 add/remove trace 與實機 profile；只有 profile 和
 
 | ID | Purpose | Input tokens | Output tokens | Client concurrency / arrivals | Preemption phase | GPU transition |
 | --- | --- | ---: | ---: | --- | --- | --- |
-| K8-CS | KV + decode + queue + MoE combined stress | 8192 | 2048 | `max_num_seqs=16`；24 requests；6 trace-aligned bursts x 4 | middle：anchor 已生成 384--640/2048 tokens，target 512，且 queue depth > 0 | pool 6 -> 5 -> 6 -> 7 -> 8 -> 6；最多 8 GPU |
+| K8-CS | KV + decode + queue + MoE combined stress | 8192 | 2048 | `max_num_seqs=16`；24 requests；6 trace-aligned bursts x 4 | middle：notice 當下有 in-flight request 與可讀取的 token progress；target 512，384--640 為校正診斷 | pool 8 -> 7 -> 8 -> 6 -> 7 -> 8；最多 8 GPU |
 
 選用 `8192 + 2048 <= 16384` 是為了建立可量測的 KV state，並讓 request 橫跨分鐘級
 add/preempt/replanning 階段。六個 bursts、實際 arrival timestamps 與所有 request bytes
@@ -319,9 +320,10 @@ add/preempt/replanning 階段。六個 bursts、實際 arrival timestamps 與所
 Preemption phase 以 anchor request 的 generated-token progress 定義。trace replayer
 使用 wall-clock time，因此 timing preliminary 先量測到 512 generated tokens 的時間，
 再反推 anchor request 的固定抵達時間；570 與 1170 秒的 resource-event time 不移動。
-resolved arrival trace 凍結後由所有 strategy 共用。正式 run 同時記錄實際 token progress；若偏離目標
-超出 384--640 tokens、anchor 已完成，或 preemption 時 queue depth 為 0，該
-run invalid。不能替每個 strategy 個別調整 preemption time。
+resolved arrival trace 凍結後由所有 strategy 共用。正式 run 同時記錄實際 token progress；
+notice 當下若沒有 in-flight measured request、無法讀取 progress，或 request 已完成，該 run
+invalid。384--640 只用來判斷離線 timing calibration 是否貼近 target，不作 treatment-dependent
+排除條件。不能替每個 strategy 個別調整 preemption time。
 
 所有 strategy 的 initial placement、target worker/failure domain、workload bytes、request IDs、arrival
 timestamps、seed 與 trace 完全相同。
@@ -339,11 +341,11 @@ preemption_deadline_s = fixed_preemption_notice_s + 30
 
 若第一個 anchor 必須在正式 workload 開始前發送，runner 會停止；不會移動 trace event，
 也不會為個別 treatment 改時間。8 張 Ray GPU workers 實際都已配置，但 runner 在部署前
-把 slot 6、7 標成 scheduler-unavailable，所以服務容量從 6 GPU 開始；這不包含真實 pod
-provisioning latency。
+保留未使用的 workers 作 make-before-break headroom；初始 logical capacity 仍是 8 GPU。
+這不包含真實 pod provisioning latency。
 
 light-load、KV-only、decode-only 與 early/late preemption 暫時延後為 sensitivity
-experiments，不納入目前 `8R` 個正式 runs。只有 primary scenario 完成且需要解釋結果時，
+experiments，不納入目前 `8R` 個分析 rows／`6R` 個唯一 GPU runs。只有 primary scenario 完成且需要解釋結果時，
 才另立新版 preregistered plan 執行，不能事後挑其中表現最好者補進主表。
 
 目前 matrix 是 F1 4 組、F2 4 組，worker IDs 與 distributed member nodes 已有明確語意。
@@ -357,13 +359,13 @@ Preliminary 不納入 F1/F2 主矩陣，也不作正式統計。依下列固定�
 | Gate | Minimal experiment | Pass condition |
 | --- | --- | --- |
 | P0 Model/token gate | 在每個 pod 驗證 model；送 1 request | 相同 SHA-256；exact 8192 input / 2048 output；總長不超過 16384；無 OOM |
-| P1 Pool/topology gate | 發現 8 workers；部署前將 2 workers 設為 unavailable；建立兩個不重疊的 EP2 deployments；鎖定並 preempt slot 3 | planner 依序看到 6、5、6、7、8、6 READY GPUs；受影響 deployment 被標記；candidate set 非空 |
+| P1 Pool/topology gate | 發現 8 workers；建立兩個不重疊的 EP2 deployments，保留 4 GPU headroom；鎖定並 preempt slot 3 | logical capacity 依序為 8、7、8、6、7、8 GPU；受影響 deployment 被標記；candidate set 非空 |
 | P2 Rerouting gate | 使用和所有 treatments 相同的雙 EP2 initial topology | unaffected EP2 繼續服務；無 KV reuse；沒有停止所有 deployments |
 | P3 Load gate | K8-CS 跑 1 次、無 preemption | bursts 形成預定 concurrency/queue；24 measured requests 全完成 |
-| P4 Timing gate | K8-CS 做 middle-preemption calibration | resource-event time 固定；所有 treatment 共用校準後的 anchor arrival，使 progress 落在 384--640 tokens |
+| P4 Timing gate | K8-CS 做 middle-preemption calibration | resource-event time 固定；所有 treatment 共用校準後的 anchor arrival；384--640 只記為診斷，正式有效性要求 notice 當下有 in-flight work 與 progress evidence |
 | P5 Dynamic-planner gate | 單 preemption 與 double-preemption 各 1 次 | 每個 event 都有新 snapshot/ranking/decision；失效 worker 不在 target |
 | P6 Capability gate | cross-node KV/state restore 與 greedy token equality | capability/pass evidence 明確；失敗時降級 treatment 名稱，不得宣稱 stateful recovery |
-| P7 Treatment smoke | F1 四組與 F2 四組各跑 1 次 smoke | resolved flags 符合 treatment；兩組都使用相同 EP；workload/trace hash 相同 |
+| P7 Treatment configuration audit | 檢查 F1/F2 每個 generated deploy config | resolved flags 符合 treatment；各組使用相同 EP candidate set；workload/trace hash 相同 |
 
 P3 只校準 workload 是否形成預定壓力，不用 Original/MoE latency 差異挑 scenario。P4
 只校準 phase，不用哪個版本比較快決定 timing。P5 可以觀察 planner 是否選不同 plan，
@@ -409,12 +411,13 @@ benchmarks/spotserve/formal/workloads/k8_combined_stress.jsonl
 2. 在 head pod 啟動 runner；完整實驗前只執行一次與 frozen environment 相符的 profile。
 3. 執行 P0-P7，只做 feasibility、load/timing calibration 與 treatment smoke。
 4. Review 並 commit frozen scenario manifest、workloads、traces、resolved configs 與 hashes。
-5. 執行 F1：K8-CS 的四個 strategies，每個 configuration 執行 R 次，共 4R valid runs。
-6. 執行 F2：K8-CS 的四個 ablations，每個 configuration 執行 R 次，共 4R valid runs。
+5. 以固定 seed 對每輪 6 個 unique cells 一起隨機排序並執行；F1 四格各 R 次。
+6. F2 四格各保留 R 個分析樣本；off/off 與 on/on 引用同輪 F1 結果，只額外執行
+   reparallelization-only 與 migration-only，因此 F1/F2 合計 6R 個唯一 GPU runs。
 7. 每個 run 立即驗證 trace、preemption phase、dynamic-planner audit、success gates，
    備份後先把該次數據貼到目前對話框，才可開始下一個 run。
-8. 完成 8R 個 valid runs 後彙整 raw difference、improvement 與因果證據；R=1 不計算
-   CI，R>=2 計算 paired Student-t CI。
+8. 完成 6R 個唯一 runs、形成 8R 個 valid analysis rows 後彙整 raw difference、improvement
+   與因果證據；正式 `R=3`，回報 mean ± sample SD、逐輪 paired delta 與 paired Student-t CI。
 
 任何正式 run 開始後才修改 workload、trace、planner weights 或 candidate set，都必須停止
 該版本 evaluation、遞增 manifest version，並從受影響的 configuration 重新執行一次。

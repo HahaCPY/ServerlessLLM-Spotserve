@@ -635,6 +635,9 @@ class VllmBackend(SllmBackend):
         )
         self.task = backend_config.get("task", "auto")
 
+        from sllm.spot.qwen_recovery_config import configure as configure_qwen_recovery
+        backend_config = configure_qwen_recovery(backend_config)
+        self.backend_config.update(backend_config)
         async_engine_fields = {f.name for f in fields(AsyncEngineArgs)}
         filtered_engine_config = {
             k: v for k, v in backend_config.items() if k in async_engine_fields
@@ -768,6 +771,10 @@ class VllmBackend(SllmBackend):
 
         self.engine = None
         self.model_load_time_s = 0.0
+        self._resident_context_session = None
+        self._resident_context_lock = asyncio.Lock()
+        self._qwen_recovery_session = None
+        self._qwen_recovery_lock = asyncio.Lock()
 
     def _config_value_for_runtime(
         self,
@@ -2890,7 +2897,8 @@ class VllmBackend(SllmBackend):
             f"{completed_tokens} tokens"
         )
 
-    async def generate(self, request_data: Dict[str, Any]):
+    async def generate(self, request_data: Dict[str, Any], *, _resident_context=None, _resident_rank=None,
+                       _qwen_context=None, _qwen_rank=None):
         async with self.status_lock:
             if self.status != BackendStatus.RUNNING:
                 return {"error": "Engine is not running"}
@@ -2899,6 +2907,20 @@ class VllmBackend(SllmBackend):
 
         if request_data is None:
             return {"error": "Request data is missing"}
+
+        generation_kwargs = {}
+        if _qwen_context is not None:
+            if getattr(self, "_qwen_recovery_session", None) is not _qwen_context or _resident_context is not None:
+                raise ValueError("qwen_generate_session_not_owned")
+            generation_kwargs = _qwen_context.generation_kwargs(request_data, _qwen_rank)
+        elif _qwen_rank is not None:
+            raise ValueError("qwen_generate_rank_requires_owned_admission")
+        elif _resident_context is not None:
+            if self._resident_context_session is not _resident_context:
+                raise ValueError("resident_generate_context_not_owned_by_this_backend")
+            generation_kwargs = _resident_context.generation_kwargs(_resident_context, _resident_rank, request_data)
+        elif _resident_rank is not None:
+            raise ValueError("resident_generate_rank_requires_owned_admission")
 
         model_name: str = request_data.pop("model", "vllm-model")
         messages: Dict[Dict[str, str], str] = request_data.pop("messages", [])
@@ -2978,7 +3000,7 @@ class VllmBackend(SllmBackend):
             return {"error": f"Invalid sampling parameters: {e}"}
 
         results_generator = self.engine.generate(
-            inputs, sampling_params, request_id
+            inputs, sampling_params, request_id, **generation_kwargs
         )
 
         # TODO stream results
@@ -3876,6 +3898,153 @@ class VllmBackend(SllmBackend):
         else:
             restored.setdefault("reason", "vllm_kv_restore_failed")
         return restored
+
+    async def qwen_recovery_open(self, transaction_id, role):
+        from sllm.backends.qwen_recovery import QwenBackendSession
+        async with self._qwen_recovery_lock:
+            if self._qwen_recovery_session is not None:
+                raise RuntimeError("qwen_recovery_session_already_owned_no_retry")
+            if self.status != BackendStatus.RUNNING or self.engine is None:
+                raise RuntimeError("qwen_recovery_running_native_engine_required")
+            self._qwen_recovery_session = QwenBackendSession(self, transaction_id, role)
+            return dict(self._qwen_recovery_session.binding)
+
+    async def qwen_recovery_command(self, binding, action, payload, duration_s):
+        if self._qwen_recovery_session is None:
+            raise RuntimeError("qwen_recovery_unbound")
+        return await self._qwen_recovery_session.command(binding, action, payload, duration_s)
+
+    async def qwen_recovery_admit(self, binding, request):
+        if self._qwen_recovery_session is None:
+            raise RuntimeError("qwen_recovery_unbound")
+        return await self._qwen_recovery_session.admit(binding, request)
+
+    async def resident_context_open(self, transaction_id: str, role: str,
+                                     model_fingerprint: str, manifest_digest: str):
+        """Bind one explicit native pilot transaction; never called by the planner."""
+        from sllm.backends.resident_context import ResidentBackendSession
+        async with self._resident_context_lock:
+            async with self.status_lock:
+                if self.status != BackendStatus.RUNNING or self.engine is None:
+                    raise RuntimeError("resident_context_requires_running_engine")
+            if self._resident_context_session is not None:
+                raise RuntimeError("resident_context_session_already_owned_no_retry")
+            session = ResidentBackendSession(self, transaction_id, role, model_fingerprint, manifest_digest)
+            self._resident_context_session = session
+            return await session.open()
+
+    def _owned_resident_context(self):
+        if self._resident_context_session is None:
+            raise RuntimeError("resident_context_not_bound")
+        return self._resident_context_session
+
+    async def resident_context_control(self, binding, rank, action, payload=None):
+        return await self._owned_resident_context().control(binding, rank, action, payload)
+
+    async def resident_context_weights(self, binding, rank):
+        return await self._owned_resident_context().weights(binding, rank)
+
+    async def resident_context_admit(self, binding, rank, request_data):
+        return await self._owned_resident_context().admit(binding, rank, request_data)
+
+    async def resident_context_release_engine(self, binding, proof):
+        """Native child exit only; this ACK must NOT free Ray actor resources."""
+        return await self._owned_resident_context().release_engine(binding, proof)
+
+    async def resident_context_close_unmutated(self, binding):
+        return await self._owned_resident_context().close_unmutated(binding)
+
+    async def resident_context_bind_target(self, binding, target_actor, target_binding):
+        return await self._owned_resident_context().bind_target(binding, target_actor, target_binding)
+
+    async def resident_context_commit_proof(self, binding, receipt_digest):
+        return await self._owned_resident_context().commit_proof(binding, receipt_digest)
+
+    async def diagnose_retained_ep_weight_staging(
+        self, revision: str, transaction_id: str, reserve_bytes: int,
+        timeout_s: float = 60.0,
+    ) -> Dict[str, Any]:
+        """Exclusive quiescent diagnostic, not resize or stateful recovery.
+
+        Uses existing workers and old process groups. New expert buffers are
+        verified and discarded; the EP4 serving configuration is never changed.
+        An uncertain collective failure requires reconciliation, not retry.
+        """
+        from sllm.spot.retained_ep_adapter import RetainedEPStagingAdapter
+
+        async with self.status_lock:
+            if self.status != BackendStatus.RUNNING or self.engine is None:
+                raise RuntimeError("weight_stage_requires_running_engine")
+        adapter = RetainedEPStagingAdapter(
+            self, revision=revision, transaction_id=transaction_id,
+            reserve_bytes=reserve_bytes, timeout_s=timeout_s,
+        )
+        return await adapter.run()
+
+    async def get_model_context_inventory(
+        self, revision: str, include_digests: bool = False, pin: bool = False,
+        timeout_s: float = 60.0, snapshot_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Explicit diagnostic RPC; never run implicitly in a benchmark.
+
+        Content hashing copies parameter bytes to CPU and can be expensive.
+        Pinning retains references in the worker, not across worker death.
+        """
+        async with self.status_lock:
+            if self.status != BackendStatus.RUNNING or self.engine is None:
+                raise RuntimeError("model_context_requires_running_engine")
+        if not revision:
+            raise ValueError("model_revision_required")
+        if pin and (not include_digests or not snapshot_id):
+            raise ValueError("verified_inventory_and_caller_snapshot_id_required")
+        core = self.engine.engine_core
+        engines = list(getattr(core, "core_engines", ()) or ())
+        kwargs = {"revision": revision, "include_digests": include_digests,
+                  "pin": pin, "snapshot_id": snapshot_id}
+        call_one = getattr(core, "_call_utility_async", None)
+        if len(engines) > 1:
+            if not callable(call_one):
+                raise RuntimeError("all_dp_engine_inventory_rpc_unavailable")
+            results = await asyncio.wait_for(asyncio.gather(*(
+                call_one("collective_rpc", "get_model_context_inventory",
+                         timeout_s, (), kwargs, engine=engine)
+                for engine in engines
+            )), timeout=timeout_s)
+        else:
+            results = [await asyncio.wait_for(
+                core.call_utility_async("collective_rpc", "get_model_context_inventory",
+                                        timeout_s, (), kwargs), timeout=timeout_s)]
+        rows = [row for result in results for row in result]
+        expected_workers = int(self.backend_config.get("data_parallel_size", 1))
+        if (len(rows) != expected_workers
+                or len({row["owner"] for row in rows}) != len(rows)):
+            raise RuntimeError("model_context_inventory_owner_coverage_invalid")
+        return {"workers": rows, "worker_count": len(rows),
+                "scope": "loaded_model_inventory_not_weight_migration",
+                "gpu_migration_verified": False}
+
+    async def unpin_model_context_inventory(
+        self, snapshot_id: str, timeout_s: float = 30.0,
+    ) -> Dict[str, Any]:
+        """Explicit idempotent cleanup, including a partially timed-out inventory."""
+        if not snapshot_id or self.engine is None:
+            raise ValueError("running_engine_and_snapshot_id_required")
+        core = self.engine.engine_core
+        engines = list(getattr(core, "core_engines", ()) or ())
+        call_one = getattr(core, "_call_utility_async", None)
+        if len(engines) > 1:
+            if not callable(call_one):
+                raise RuntimeError("all_dp_engine_inventory_rpc_unavailable")
+            results = await asyncio.wait_for(asyncio.gather(*(
+                call_one("collective_rpc", "unpin_model_context_inventory",
+                         timeout_s, (snapshot_id,), {}, engine=engine)
+                for engine in engines
+            )), timeout=timeout_s)
+        else:
+            results = [await asyncio.wait_for(core.call_utility_async(
+                "collective_rpc", "unpin_model_context_inventory", timeout_s,
+                (snapshot_id,), {}), timeout=timeout_s)]
+        return {"snapshot_id": snapshot_id, "worker_results": results}
 
     async def get_runtime_metadata(
         self,

@@ -1,0 +1,21 @@
+ARG CSCC_R12_IMAGE=192.168.110.1:30003/p26000110/spotserve-moe-ray@sha256:0611efc117a8d038693d4bcef2524fbab44aa1fbbcd7c80a33d3f24a74e78552
+FROM ${CSCC_R12_IMAGE}
+
+# MoE-block-only diagnostic; never activates a target serving engine or KV.
+USER root
+WORKDIR /app
+COPY sllm/ /opt/spotserve-frozen-moe-forward/sllm/
+COPY sllm_store/vllm_patch/ /opt/spotserve-frozen-moe-forward/sllm_store/vllm_patch/
+COPY deploy/cscc-ray/ /app/deploy/cscc-ray/
+ENV SPOTSERVE_CONTEXT_FENCE_SOURCES=/opt/spotserve-frozen-moe-forward
+RUN SPOTSERVE_FROZEN_MOE_FORWARD_IMAGE_BUILD=1 python /app/deploy/cscc-ray/frozen_moe_forward_image.py --apply && \
+    python /app/deploy/cscc-ray/frozen_moe_forward_image.py --check && \
+    python /app/deploy/cscc-ray/joint_topology_probe_image.py --check && \
+    python /app/deploy/cscc-ray/frozen_binding_image.py --check && \
+    python /app/deploy/cscc-ray/frozen_weight_stage_image.py --check && \
+    python /app/deploy/cscc-ray/context_fence_image.py --check && \
+    /app/vllm_patch/check_patch.sh && \
+    python /app/deploy/cscc-ray/check_dp_placement_names.py
+USER ray
+WORKDIR /app
+RUN python /app/deploy/cscc-ray/frozen_moe_forward_image.py --check

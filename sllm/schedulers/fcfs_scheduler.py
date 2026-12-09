@@ -865,6 +865,14 @@ class FcfsScheduler(SllmScheduler):
             "num_gpus": requested_gpus,
         }
 
+    async def prepare_qwen_recovery_reservation(self, model, transaction, source, target, inventory):
+        from sllm.spot.qwen_recovery_accounting import prepare
+        return await prepare(self, model, transaction, source, target, inventory)
+
+    async def release_qwen_recovery_reservation(self, transaction, reservation_digest, proof):
+        from sllm.spot.qwen_recovery_accounting import release
+        return await release(self, transaction, reservation_digest, proof)
+
     async def deallocate_resource(
         self, model_name: str, instance_id: str, resources: Mapping
     ):

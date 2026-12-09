@@ -21,7 +21,28 @@ PATCH_MARKERS = (
     ("v1/worker/worker_base.py", "def get_request_moe_metadata"),
     ("v1/worker/worker_base.py", "def apply_expert_placement_plan"),
     ("v1/worker/worker_base.py", "def verify_expert_placement_plan"),
+    ("v1/worker/worker_base.py", "def get_model_context_inventory"),
+    ("v1/worker/worker_base.py", "def prepare_retained_ep_weights"),
+    ("v1/engine/core.py", "def begin_retained_ep_weight_stage"),
+    ("v1/engine/core.py", "_spotserve_weight_stage_deferred.append"),
+    ("v1/engine/__init__.py", "SPOTSERVE_CONTEXT_CONTROL"),
+    ("v1/engine/core.py", "def _spotserve_dispatch_client_request"),
+    ("v1/engine/core.py", "def prepare_context_fence_resume"),
+    ("v1/engine/core.py", "def qwen4_source_control"),
+    ("v1/engine/core.py", "def qwen4_target_control"),
+    ("v1/engine/core.py", "def frozen_context_weight_stage"),
+    ("v1/worker/worker_base.py", "def pin_frozen_context_weights"),
+    ("v1/worker/worker_base.py", "def discard_frozen_context_weights"),
+    ("v1/engine/coordinator.py", "CoordinatorContextFence"),
+    ("v1/engine/core_client.py", "def _spotserve_add_request_unfenced_async"),
     ("v1/engine/utils.py", "falling back to ray.nodes()"),
+    ("envs.py", '"VLLM_RAY_DP_PLACEMENT_NODE_IPS"'),
+    ("v1/engine/utils.py", "placement_node_ips ="),
+    (
+        "v1/engine/utils.py",
+        'name=f"dp_rank_{len(placement_groups)}_{uuid.uuid4().hex}"',
+    ),
+    ("v1/engine/utils.py", 'name=f"dp_rank_{rank}_{uuid.uuid4().hex}"'),
 )
 
 

@@ -714,6 +714,7 @@ class VllmDeploymentAdapter:
             pipeline_parallel_size=max(
                 1, int(self.backend_config.get("pipeline_parallel_size", 1) or 1)
             ),
+            batch_size=max(0, int(self.backend_config.get("max_num_seqs", 0) or 0)),
             replica_count=max(1, len(instances)),
             enable_expert_parallel=bool(
                 self.backend_config.get("enable_expert_parallel", False)

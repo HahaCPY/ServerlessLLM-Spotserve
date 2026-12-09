@@ -1,0 +1,15 @@
+diff --git a/vllm/v1/worker/worker_base.py b/vllm/v1/worker/worker_base.py
+--- a/vllm/v1/worker/worker_base.py
++++ b/vllm/v1/worker/worker_base.py
+@@ -173,6 +173,11 @@ class WorkerBase:
+         """Clean up resources held by the worker."""
+         return
+ 
++    def probe_frozen_context_moe_forward(self, transaction_id, snapshot_id):
++        from sllm.vllm_frozen_moe_forward import probe_frozen_worker_moe_forward
++
++        return probe_frozen_worker_moe_forward(self, transaction_id, snapshot_id)
++
+ 
+ class WorkerWrapperBase:
+     """

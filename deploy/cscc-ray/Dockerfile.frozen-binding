@@ -1,0 +1,19 @@
+ARG CSCC_R10_IMAGE=192.168.110.1:30003/p26000110/spotserve-moe-ray:2.58.0-vllm0.11.2-roce-r10-frozen-stage-r2
+FROM ${CSCC_R10_IMAGE}
+
+# Temporary weight binding/rollback only; no serving resize or KV handoff.
+USER root
+WORKDIR /app
+COPY sllm/ /opt/spotserve-frozen-stage/sllm/
+COPY sllm_store/vllm_patch/ /opt/spotserve-frozen-stage/sllm_store/vllm_patch/
+COPY deploy/cscc-ray/ /app/deploy/cscc-ray/
+ENV SPOTSERVE_CONTEXT_FENCE_SOURCES=/opt/spotserve-frozen-stage
+RUN SPOTSERVE_FROZEN_BINDING_IMAGE_BUILD=1 python /app/deploy/cscc-ray/frozen_binding_image.py --apply && \
+    python /app/deploy/cscc-ray/frozen_binding_image.py --check && \
+    python /app/deploy/cscc-ray/frozen_weight_stage_image.py --check && \
+    python /app/deploy/cscc-ray/context_fence_image.py --check && \
+    /app/vllm_patch/check_patch.sh && \
+    python /app/deploy/cscc-ray/check_dp_placement_names.py
+USER ray
+WORKDIR /app
+RUN python /app/deploy/cscc-ray/frozen_binding_image.py --check

@@ -26,6 +26,7 @@ REQUIRED_FILES = (
     "deploy/cscc-ray/requirements-worker.txt",
     "deploy/cscc-ray/requirements-runtime.txt",
     "deploy/cscc-ray/verify_image.py",
+    "deploy/cscc-ray/check_dp_placement_names.py",
     "deploy/cscc-ray/smoke_ray_image.py",
     "deploy/cscc-ray/run_formal_f1_f2.py",
 )
@@ -59,6 +60,12 @@ def parse_args() -> argparse.Namespace:
         "--repo-root",
         type=Path,
         default=Path(__file__).resolve().parents[1],
+    )
+    parser.add_argument(
+        "--dockerfile",
+        type=Path,
+        default=Path("deploy/cscc-ray/Dockerfile"),
+        help="Dockerfile relative to repo root, or an absolute path.",
     )
     return parser.parse_args()
 
@@ -102,7 +109,7 @@ def main() -> int:
     args = parse_args()
     root = args.repo_root.resolve()
     output = args.output.resolve()
-    dockerfile = root / "deploy/cscc-ray/Dockerfile"
+    dockerfile = root / args.dockerfile
 
     if output.exists():
         raise FileExistsError(f"refusing to overwrite existing archive: {output}")

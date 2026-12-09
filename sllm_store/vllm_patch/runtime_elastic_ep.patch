@@ -239,7 +239,7 @@ diff --git a/vllm/v1/engine/core_client.py b/vllm/v1/engine/core_client.py
          for engine in self.core_engines:
              reconfig_request = ReconfigureDistributedRequest(
                  new_data_parallel_size=new_data_parallel_size,
-@@ -1329,6 +1330,22 @@ class DPLBAsyncMPClient(DPAsyncMPClient):
+@@ -1303,8 +1304,24 @@ class DPLBAsyncMPClient(DPAsyncMPClient):
              )
              reconfig_futures.append(asyncio.create_task(coro))
  
@@ -262,6 +262,8 @@ diff --git a/vllm/v1/engine/core_client.py b/vllm/v1/engine/core_client.py
 +        await self.resources.stats_update_socket.send(scale_up_marker)
 +
          # Phase 2: Create new engines now that reconfig messages have been sent
+         # self.resources.engine_manager is guaranteed to be
+         # CoreEngineActorManager for RayDPClient
 @@ -1361,14 +1377,6 @@ class DPLBAsyncMPClient(DPAsyncMPClient):
          logger.info("Waiting for existing engines to complete reconfiguration")
          await asyncio.gather(*reconfig_futures)

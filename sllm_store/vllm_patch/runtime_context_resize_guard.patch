@@ -1,0 +1,32 @@
+diff --git a/vllm/v1/engine/core_client.py b/vllm/v1/engine/core_client.py
+--- a/vllm/v1/engine/core_client.py
++++ b/vllm/v1/engine/core_client.py
+@@ -1258,5 +1258,8 @@
+     async def scale_elastic_ep(self, new_data_parallel_size: int) -> None:
+         """Scale elastic EP data parallel size"""
++        from sllm.spot.topology_control import guard_native_resize
++
++        guard_native_resize(self)
+         cur_data_parallel_size = len(self.core_engines)
+ 
+         assert new_data_parallel_size != cur_data_parallel_size, (
+@@ -1284,6 +1287,9 @@
+     ) -> None:
+         """Scale up the data parallel size by creating new engine cores
+         and reconfiguring existing ones."""
++        from sllm.spot.topology_control import guard_native_resize
++
++        guard_native_resize(self)
+         cur_data_parallel_size = len(self.core_engines)
+ 
+         # Phase 1: Send reconfigure messages to all existing engines and wait
+@@ -1355,6 +1361,9 @@
+     ) -> None:
+         """Scale down the data parallel size by shutting down and
+         reconfiguring existing engine cores."""
++        from sllm.spot.topology_control import guard_native_resize
++
++        guard_native_resize(self)
+         cur_data_parallel_size = len(self.core_engines)
+ 
+         self.vllm_config.parallel_config.data_parallel_master_port = get_open_port()

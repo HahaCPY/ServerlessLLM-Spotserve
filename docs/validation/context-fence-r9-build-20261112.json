@@ -1,0 +1,37 @@
+{
+  "evidence_source": "user_supplied_cscc_build_log_tail",
+  "build_log_sha256": "294a9b157f4832122e5751d04b3767f2da44e3cb3f304d098eed3c0436cab381",
+  "image": "192.168.110.1:30003/p26000110/spotserve-moe-ray:2.58.0-vllm0.11.2-roce-r9-context-fence",
+  "manifest_digest": "sha256:a939c50ec77b227d74c015a2a69156238fa05ca971b69f1bd627f7e9ddc94432",
+  "image_config_digest": "sha256:68f85dc2d44474b7e0f19448ecb933602f23f122904e98040a7ba50666abf5c7",
+  "manifest_push_completed_at_utc": "2026-11-12T03:55:46.750143029Z",
+  "scope": "build_time_installed_source_and_import_checks_not_running_ray_engine_validation",
+  "build_final_check_completed": true,
+  "registry_manifest_push_completed": true,
+  "source_status": "source_support_present_runtime_unverified",
+  "all_source_checks_passed": true,
+  "request_type_enum_valid": true,
+  "elastic_patch_metadata_matches_bundle": true,
+  "versions": {
+    "ray": "2.58.0",
+    "vllm": "0.11.2",
+    "torch": "2.9.0+cu128"
+  },
+  "engine_file_sha256": {
+    "v1/engine/__init__.py": "a5e2886fedbe576203bfcda9d3417dde09d8ba96297ad9449312c08be6fa6ac7",
+    "v1/engine/core.py": "dbd2be615c638c1bbc60d6afa1782e875a1fcc8b69bd6dcfab34495b489dbea1",
+    "v1/engine/coordinator.py": "5685ff743f11234aecba55ed83056fd8c713a02c3de4af86e6e4f69e1267f06b",
+    "v1/engine/core_client.py": "81afd390ed33ef18fe5ad8c6e912203b604b1e3ea1bb5456cba0724c3db33845"
+  },
+  "loaded_sllm_sha256": {
+    "sllm/spot/model_context.py": "1a65e2f2cb37d3c362e5f186f77706de0075f571b197b8e3c4a19f9a6964a8d6",
+    "sllm/vllm_context_fence.py": "177040b960a1e09e34828a0cf3588eef31c8ede89cd8305081aa496c6eb0b6af",
+    "sllm/spot/context_fence_adapter.py": "f15cad14331ace68150affb130d08eb7b327886d7a55c13e77ccc27564b48e70"
+  },
+  "running_ray_session_checked": false,
+  "gpu_workers_checked": false,
+  "engine_pause_resume_verified": false,
+  "kv_recovery_verified": false,
+  "formal_ready": false,
+  "next_minimal_experiment": "Verify installed source support with context_fence_image.py --check in a newly created Ray session requesting this image; no model, GPU task or benchmark is needed for that check."
+}

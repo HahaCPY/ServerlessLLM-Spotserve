@@ -85,11 +85,14 @@
     "preemption_time_s": 570.0,
     "preempt_after_output_tokens": 512,
     "preemption_progress_min_tokens": 384,
-    "preemption_progress_max_tokens": 640
+    "preemption_progress_max_tokens": 640,
+    "preemption_progress_window_policy": "diagnostic_only"
   },
   "experiment": {
+    "moe_selection_policy": "spotserve_algorithm1_moe",
+    "transition_amortization_requests": 24,
     "profile_repeats": 2,
-    "formal_repeats": 1,
+    "formal_repeats": 3,
     "grace_period_s": 30.0,
     "order_seed": 20261002,
     "ready_timeout_s": 1800,

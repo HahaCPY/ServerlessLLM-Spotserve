@@ -1,0 +1,101 @@
+{
+  "date": "2026-11-15",
+  "scope": "local_CPU_contracts_mock_Ray_scheduling_and_packaged_dry_runs_only",
+  "authorization": {
+    "diagnostic_and_test_edits": true,
+    "CPU_tests": true,
+    "CSCC_job_submission": false,
+    "new_GPU_demand": false,
+    "serving_pipeline_edits": false,
+    "global_Kubernetes_changes": false
+  },
+  "changed_sources": [
+    "deploy/cscc-ray/topology_evidence.py",
+    "deploy/cscc-ray/run_qwen_fixed_history_logits.py",
+    "deploy/cscc-ray/run_cross_host_lease_canary.py",
+    "scripts/package_qwen_numerics_preflight.py",
+    "scripts/package_cross_host_lease_canary.py",
+    "tests/spotserve_test/test_dynamic_topology.py",
+    "tests/spotserve_test/test_qwen_fixed_history_runner.py",
+    "tests/spotserve_test/test_cross_host_lease_canary.py"
+  ],
+  "contracts": {
+    "topology_kinds": ["topology_agnostic", "same_host", "cross_host"],
+    "unknown_host_remains_null": true,
+    "GPU_isolation_host_identity_and_requested_topology_flags_separate": true,
+    "host_proof_boundary": "runtime_POD_UID_POD_NAME_K8S_NODE_NAME_plus_explicit_platform_or_verified_inventory_attestation; not_independently_authenticated_by_CPU_tests",
+    "boot_ID_or_hostname_not_promoted_to_physical_host_proof": true,
+    "counts_scope": "actual_participating_ranks_not_all_cluster_nodes",
+    "engine_evidence": "fresh_GPU_worker_callable_RPC_over_every_DP_core_not_only_LB_core_zero",
+    "engine_placement": "real_actor_PG_ID_and_node_matched_to_owned_CREATED_GPU_bundle_then_checked_against_prepared_device_plan",
+    "epoch_policy": "resource_pool_epoch_plus_distinct_EP2_EP4_configuration_epochs; unexpected_identity_or_capacity_change_fails",
+    "STRICT_SPREAD_preserved": true,
+    "GPU_wait_deadline_default_s": 600,
+    "PG_and_registration_share_deadline": true,
+    "multi_GPU_Ray_node_layout": "unsupported_runtime_layout_no_PACK_fallback",
+    "owned_PG_cleanup_ACK_preserved": true,
+    "lease_workers": "existing_non_head_GPU_Ray_nodes_only_hard_node_affinity",
+    "lease_new_worker_provisioning": "old_opt_in_flag_rejected_before_cluster_contact",
+    "lease_host_wait": false,
+    "topology_only": "four_concurrent_GPU_probe_actors_no_tokenizer_checkpoint_or_native_engine; fresh_before_after_identity_and_resource_checks"
+  },
+  "fixture_outcomes": {
+    "four_unique_GPUs_one_verified_host_agnostic": "passed",
+    "four_unique_GPUs_2_plus_2": "passed",
+    "four_unique_GPUs_2_plus_1_plus_1": "passed",
+    "duplicate_GPU_UUID": "failed",
+    "missing_host_metadata_agnostic_with_GPU_proof": "passed_host_identity_unverified_host_count_null",
+    "missing_host_metadata_cross_host": "blocked",
+    "one_verified_host_cross_host": "blocked_no_new_host_wait",
+    "worker_or_actor_replaced": "failed",
+    "PG_assignment_vs_actual_actor_mismatch": "failed_or_blocked_when_actual_bundle_proof_missing",
+    "old_probe_after_reservation_release_without_engine_proof": "blocked_no_logits_requested",
+    "unexpected_epoch_or_capacity_change": "failed",
+    "topology_only_native_engine_claim": "false"
+  },
+  "CPU_validation": {
+    "unit_suite": {
+      "modules": ["test_dynamic_topology", "test_qwen_fixed_history_runner", "test_cross_host_lease_canary", "test_qwen_numerics_preflight", "test_cscc_reservation_readonly", "test_native_context_canary", "test_model_context_formal_gate"],
+      "run": 119,
+      "passed": 118,
+      "skipped": 1,
+      "failed": 0
+    },
+    "existing_formal_profile_pytest_suite": {
+      "passed": 95,
+      "failed": 0,
+      "overlap_with_unit_suite": "test_model_context_formal_gate; counts_are_not_unique_additive"
+    },
+    "static_AST_compile_and_whitespace_files": 8,
+    "git_diff_check": "passed",
+    "Ruff": "not_completed_tool_not_installed_in_test_venv_and_offline_uv_cache_read_only; no_download_attempted",
+    "extracted_stdlib_isolated_dry_runs": "both_archives_passed_without_Ray_Torch_import_or_model_access",
+    "first_failure_resolved": "two_assertions_in_one_legacy_boot_ID_test_expected_old_reason; updated_to_stronger_unknown_host_rejection_without_weakening_guard"
+  },
+  "artifacts": {
+    "dynamic-topology-canary-20261115-r1.tar.gz": "9f5a846fff6cd5be76d4d2f8f7f1dd972a735392b67fb73877cd05dc7a5e723b",
+    "dynamic-cross-host-lease-20261115-r1.tar.gz": "c6c44f2b23ba372ee4033d928bf1776631cab3b71d4311544b01edcbebe82dcb"
+  },
+  "proposed_next_canary_not_executed": {
+    "mode": "--topology-only",
+    "maximum_logical_GPUs": 4,
+    "logical_CPUs_reserved_in_PG": 4,
+    "placement": "STRICT_SPREAD_four_Ray_nodes_not_four_hosts",
+    "GPU_wait_timeout_s": 600,
+    "identity_RPC_timeout_s_each": 60,
+    "identity_rounds": 2,
+    "PG_removal_ACK_budget_s": 15,
+    "cleanup": "kill_only_owned_probe_actors_remove_only_owned_PG_then_disconnect_driver; no_shared_Pod_deletion",
+    "expected_success": "passed_topology_only_not_engine",
+    "engine_rank_topology_verified": false,
+    "host_identity_may_remain_unknown_for_agnostic_test": true,
+    "requires_separate_user_confirmation_or_user_execution": true
+  },
+  "CSCC_contacted": false,
+  "GPU_job_submitted": false,
+  "GPU_work_executed": false,
+  "Qwen_checkpoint_loaded": false,
+  "actual_engine_RPC_and_GPU_isolation_verified_on_CSCC": false,
+  "original_PG_timeout_root_cause_resolved": false,
+  "formal_ready": false
+}

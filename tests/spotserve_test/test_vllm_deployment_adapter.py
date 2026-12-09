@@ -362,6 +362,9 @@ async def test_vllm_adapter_remaps_existing_workers_in_place():
 
 @pytest.mark.asyncio
 async def test_vllm_adapter_creates_real_shape_and_honors_target_node(monkeypatch):
+    monkeypatch.setattr("sllm.utils._alive_ray_nodes", lambda: [
+        {"Resources": {"worker_id_node-1": 1, "GPU": 2}}
+    ])
     monkeypatch.setattr(adapter_module, "start_instance", _StartInstance())
     adapter = VllmDeploymentAdapter(
         model_name="m",
@@ -515,6 +518,10 @@ async def test_vllm_adapter_rejects_unknown_target_node(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_vllm_adapter_reserves_cross_host_ray_dp_workers(monkeypatch):
+    monkeypatch.setattr("sllm.utils._alive_ray_nodes", lambda: [
+        {"Resources": {"worker_id_0": 1, "GPU": 1}},
+        {"Resources": {"worker_id_1": 1, "GPU": 1}},
+    ])
     monkeypatch.setattr(adapter_module, "start_instance", _StartInstance())
     scheduler = _SnapshotScheduler(
         {"0": {"free_gpu": 1}, "1": {"free_gpu": 1}}

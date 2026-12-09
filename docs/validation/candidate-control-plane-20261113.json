@@ -1,0 +1,96 @@
+{
+  "scope": "local_CPU_Gloo_control_group_preparation_and_optional_native_resize_guard_not_serving_activation",
+  "date_taipei": "2026-11-13",
+  "trigger": "r11 native frozen binding/rollback passed; pinned native method diagnosis established an independent EngineCore DP-control group and legacy frontend mutation before Core acknowledgement.",
+  "implemented": [
+    "Prepare, verify peer descriptor identity, and discard an independent two- or three-rank candidate EngineCore Gloo group without replacing any original four-rank control group.",
+    "One explicit IPv4 endpoint, transaction-bound descriptor, bounded store/group timeouts, no automatic port retry and no default-group registration.",
+    "Require all four frozen source Core snapshots and acknowledgements, including standby ranks; reject mismatched transaction, wave, rank coverage, source geometry, snapshot digest, candidate descriptor and unsupported success claims.",
+    "An optional native frontend patch guards the public and both private elastic-resize methods before accessing or mutating local engine membership while a source admission fence is active."
+  ],
+  "validation": {
+    "focused_tests": {
+      "modules": ["test_candidate_control_group", "test_topology_control"],
+      "run": 20,
+      "passed": 20,
+      "skipped": 0,
+      "elapsed_seconds": 3.342
+    },
+    "real_Gloo_case": {
+      "processes": 4,
+      "candidate_sizes": [2, 3],
+      "source_size": 4,
+      "torch_version": "2.9.0+cpu",
+      "network": "loopback_only",
+      "pinned_native_function": "vllm.distributed.utils.init_gloo_process_group",
+      "old_group_allreduce_before_during_after": true,
+      "candidate_peer_descriptor_allgather": true,
+      "actual_four_rank_receipts_validated": true,
+      "candidate_group_discard_verified": true,
+      "source_group_config_request_identity_unchanged": true,
+      "default_process_group_not_initialized": true,
+      "receipt_files": "Per-rank temporary test evidence; validated during test and not retained as a remote hardware report."
+    },
+    "optional_patch": {
+      "baseline": "immutable_r10_r2_archive_upgraded_with_existing_r11_installer_in_temporary_test_directory",
+      "application_zero_fuzz": true,
+      "changed_native_methods": ["scale_elastic_ep", "_scale_up_elastic_ep", "_scale_down_elastic_ep"],
+      "actual_patched_methods_reject_before_any_client_state_access": true,
+      "prior_affected_patch_reverse_check_results_preserved": true,
+      "own_reverse_check_passed": true,
+      "duplicate_forward_application_rejected": true
+    },
+    "combined_regression": {
+      "modules": [
+        "test_model_context", "test_worker_model_context", "test_retained_ep_adapter",
+        "test_retained_ep_staging", "test_retained_ep_installation", "test_retained_context_canary",
+        "test_retained_vllm_kernel_canary", "test_context_fence", "test_context_fence_image",
+        "test_model_context_formal_gate", "test_resident_transition_planner", "test_resident_cost_semantics",
+        "test_formal_split_batches", "test_native_context_canary", "test_frozen_weight_stage",
+        "test_frozen_weight_stage_image", "test_native_frozen_weight_stage_canary", "test_frozen_binding",
+        "test_frozen_binding_image", "test_native_frozen_binding_canary", "test_native_topology_boundary",
+        "test_candidate_control_group", "test_topology_control"
+      ],
+      "run": 257,
+      "passed": 254,
+      "skipped": 3,
+      "elapsed_seconds": 31.136,
+      "skip_reasons": ["Two real HF CPU-forward tests require transformers.", "One numerical test requires an explicitly supplied immutable user-returned CUDA artifact."]
+    },
+    "resolved_test_failure": "First optional-patch application failed with a malformed hunk: five original context lines were incorrectly declared as six. Corrected the hunk count only; did not alter the inserted guard or weaken tests.",
+    "git_diff_check_passed": true
+  },
+  "source_sha256": {
+    "sllm/vllm_candidate_control_group.py": "6162844b67fb57c65e7ad647516586e65b412815574798609b620a99b48cb837",
+    "sllm/spot/topology_control.py": "d7603ed846be3f2c99f564510d73568bcc8908a800ed1a2deac5d2b22ab7c956",
+    "sllm_store/vllm_patch/runtime_context_resize_guard.patch": "163d9db15b89af28bfc038ddd83879c2d1e04cd14b862c5d997c6d85ae242c29",
+    "tests/spotserve_test/test_candidate_control_group.py": "347c9b4d3c893b0c6cff9653d2f0d4e0d7115d326ccec3c2090b4355f3595ac4",
+    "tests/spotserve_test/test_topology_control.py": "ff9c056e38ad459d97f3a01083c3689fc196c649519c063261d103ac5992a3ac"
+  },
+  "pinned_upstream": {
+    "version": "vLLM_0.11.2",
+    "distributed_utils": {
+      "url": "https://raw.githubusercontent.com/vllm-project/vllm/v0.11.2/vllm/distributed/utils.py",
+      "sha256": "0a041cdbab6742e060ff8a14f3a86983a592cc161918b89814db97ea712de99c"
+    },
+    "core_client_sha256": "48861ee3dbb142f91f41d4e46ab9e9d80e300e4abc2b6b98b6e3f67ac272bc5a"
+  },
+  "immutable_r11_archive_sha256_unchanged": "65bc8f9bc1507a58c0dfc587164939a91a543b7effbdb203c93a421247a95660",
+  "limitations": [
+    "Actual CPU Gloo execution uses the extracted pinned Gloo helper and source-state fixtures; it does not execute a full installed vLLM EngineCore or CUDA/NCCL control-plane transition.",
+    "Candidate primitive and cohort validator are not connected to a native RPC or the full ModelContextTransaction. No candidate group is activated or assigned to core.dp_group.",
+    "The optional resize guard patch is not installed by any current image script and is absent from the user's running r11 image.",
+    "The entry guard does not implement a mutually serialized pause/resize lifecycle for a resize that already began before the pause.",
+    "Preparing a two-rank control group does not prove two-rank weight packing, worker activation, Qwen inference or target-owned KV.",
+    "Frontend/coordinator membership, actual request/KV handoff, default-world departure lifecycle and source release remain unconnected."
+  ],
+  "smallest_next_boundary": "Integrate worker/Core/coordinator/frontend lifecycle under a source-preserving transaction, preserving request/KV ownership and rollback; only then prepare a new native serving-transition GPU test.",
+  "CSCC_contacted": false,
+  "GPU_jobs_submitted": 0,
+  "new_image_build_requested": false,
+  "new_archive_created": false,
+  "serving_topology_activated": false,
+  "kv_recovery_verified": false,
+  "resize_committed": false,
+  "formal_ready": false
+}

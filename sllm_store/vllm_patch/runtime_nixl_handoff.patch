@@ -1,0 +1,37 @@
+diff --git a/vllm/v1/engine/core.py b/vllm/v1/engine/core.py
+--- a/vllm/v1/engine/core.py
++++ b/vllm/v1/engine/core.py
+@@ -521,6 +521,10 @@
+         from sllm.vllm_single_core_fence import resume_source
+         return resume_source(self, transaction_id)
+ 
++    def nixl_handoff_control(self, action, transaction_id, payload):
++        from sllm.vllm_nixl_handoff import control
++        return control(self, action, transaction_id, payload)
++
+     def add_lora(self, lora_request: LoRARequest) -> bool:
+         return self.model_executor.add_lora(lora_request)
+ 
+@@ -1621,6 +1625,12 @@
+         if defer_message(self, request_type, request, EngineCoreRequestType):
+             return
+ 
++        handoff_defer = getattr(self.scheduler, "spotserve_handoff_defer", None)
++        if handoff_defer is not None and handoff_defer(
++                request_type, request, EngineCoreRequestType):
++            return
++
++
+         if request_type == EngineCoreRequestType.ADD:
+             req, request_wave = request
+             self.add_request(req, request_wave)
+@@ -1637,6 +1647,9 @@
+             try:
+                 from sllm.vllm_single_core_fence import guard_utility
+                 guard_utility(self, method_name)
++                handoff_guard = getattr(self.scheduler, "spotserve_handoff_guard", None)
++                if handoff_guard is not None:
++                    handoff_guard(method_name)
+                 method = getattr(self, method_name)
+                 result = method(*self._convert_msgspec_args(method, args))
+                 output.result = UtilityResult(result)
